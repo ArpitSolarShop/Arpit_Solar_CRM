@@ -1,0 +1,5 @@
+Lead Name,Contact Phone,Lead Email,Source
+John Doe,+1 555-0101,john@example.com,CSV Import
+Jane Smith,+1 555-0102,jane@example.com,CSV Import
+Robert Johnson,+1 555-0103,,CSV Import
+No Phone Lead,,nophone@example.com,CSV Import

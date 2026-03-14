@@ -1,0 +1,2567 @@
+1. Telecalling CRM – High Level System Design
+
+A Telecalling CRM is a system where agents call leads, track conversations, schedule follow-ups, and convert them into customers.
+
+Typical flow:
+
+Lead Source
+   ↓
+Lead enters CRM
+   ↓
+Assigned to Telecaller
+   ↓
+Call / WhatsApp / SMS
+   ↓
+Notes + Call Status
+   ↓
+Follow-up Reminder
+   ↓
+Converted / Lost
+2. High Level Architecture
+                Internet
+                    │
+                    ▼
+            API Gateway / Load Balancer
+                    │
+        ┌───────────┴────────────┐
+        │                        │
+        ▼                        ▼
+   Frontend (Next.js)       Mobile App
+        │
+        ▼
+     Backend API (NestJS / Express)
+        │
+        ├───────────────┐
+        │               │
+        ▼               ▼
+  PostgreSQL        Redis Cache
+        │
+        ▼
+ Message Queue (RabbitMQ / NATS)
+        │
+        ▼
+ Workers
+ (Dialer / WhatsApp / SMS / Email)
+
+External Services
+────────────────────────
+• WhatsApp API
+• SMS Gateway
+• Telephony Provider (Exotel / Twilio)
+• Email Service
+3. Core CRM Modules
+
+A complete telecalling CRM normally has these modules.
+
+3.1 Lead Management
+
+Stores incoming leads.
+
+Lead sources:
+
+• Website form
+• Facebook ads
+• Google ads
+• Manual upload
+• API integration
+
+Features
+
+• Lead capture
+• Duplicate detection
+• Lead assignment
+• Lead scoring
+• Lead tagging
+
+3.2 Agent Management
+
+Manage telecallers.
+
+Fields:
+
+• agent name
+• email
+• phone
+• role
+• team
+
+Features:
+
+• agent login
+• call activity tracking
+• performance dashboard
+
+3.3 Call Management
+
+Tracks all calls.
+
+Features:
+
+• click-to-call
+• auto dialer
+• call recording
+• call duration
+• call status
+
+Call outcomes:
+
+Connected
+No Answer
+Busy
+Wrong Number
+Interested
+Not Interested
+Follow Up
+Converted
+3.4 Follow-up System
+
+Agents schedule next calls.
+
+Example:
+
+Lead: Rahul Sharma
+Status: Interested
+Next Follow-up: 15 March 11:00 AM
+
+System should generate reminders.
+
+3.5 Activity Timeline
+
+Shows full history.
+
+Example timeline:
+
+10:00 Lead Created
+10:05 Assigned to Agent
+10:10 Call Attempt
+10:11 Not Answered
+12:00 Follow-up Call
+12:05 Interested
+3.6 Notes System
+
+Agents write notes after every call.
+
+Example:
+
+Customer wants 5kW solar system
+Asked for subsidy details
+Follow-up tomorrow
+3.7 Automation
+
+Examples:
+
+Lead assignment rules
+
+New leads → Round robin → Agents
+
+Follow-up reminders
+
+Send reminder 10 min before follow-up
+3.8 Reporting Dashboard
+
+Managers need analytics.
+
+Metrics:
+
+• calls per agent
+• conversions
+• leads per source
+• follow-ups pending
+
+4. Database Schema (PostgreSQL)
+
+Now the core schema.
+
+4.1 Users Table
+
+Agents and admins.
+
+users
+-----
+id (uuid)
+name
+email
+phone
+password_hash
+role (admin, manager, agent)
+team_id
+status
+created_at
+4.2 Teams
+teams
+-----
+id
+name
+manager_id
+created_at
+4.3 Leads
+
+Main table.
+
+leads
+-----
+id
+name
+phone
+email
+source
+status
+assigned_to
+priority
+tags
+created_at
+updated_at
+
+status examples:
+
+new
+contacted
+follow_up
+interested
+converted
+lost
+4.4 Lead Assignments
+lead_assignments
+----------------
+id
+lead_id
+agent_id
+assigned_at
+assigned_by
+4.5 Calls
+calls
+-----
+id
+lead_id
+agent_id
+call_status
+call_duration
+recording_url
+notes
+created_at
+
+call_status:
+
+connected
+no_answer
+busy
+failed
+4.6 Follow-ups
+followups
+---------
+id
+lead_id
+agent_id
+scheduled_at
+status
+notes
+created_at
+
+status:
+
+pending
+completed
+missed
+4.7 Lead Notes
+lead_notes
+----------
+id
+lead_id
+agent_id
+note
+created_at
+4.8 Activities (Timeline)
+activities
+----------
+id
+lead_id
+user_id
+activity_type
+description
+created_at
+
+activity_type:
+
+lead_created
+call_made
+note_added
+followup_created
+status_changed
+4.9 Lead Tags
+tags
+----
+id
+name
+lead_tags
+---------
+lead_id
+tag_id
+4.10 Call Recordings
+call_recordings
+---------------
+id
+call_id
+recording_url
+duration
+created_at
+5. Call Flow
+
+Example call process.
+
+Lead Created
+      ↓
+Lead Assigned
+      ↓
+Agent Calls Lead
+      ↓
+Call Outcome Selected
+      ↓
+Add Notes
+      ↓
+Schedule Follow-up
+      ↓
+Convert Lead
+6. Lead Assignment Algorithm
+Round Robin
+Lead1 → Agent1
+Lead2 → Agent2
+Lead3 → Agent3
+Lead4 → Agent1
+Weighted Assignment
+
+Best agents get more leads.
+
+7. Telephony Integration
+
+External dialer integration.
+
+Popular providers:
+
+• Exotel
+• Twilio
+• Knowlarity
+
+API example:
+
+POST /call
+
+{
+  "agent": "+919999999999",
+  "customer": "+918888888888"
+}
+8. Real-time Agent Dashboard
+
+Use WebSockets.
+
+Show:
+
+• live calls
+• agent status
+• lead activity
+
+Example:
+
+Agent1 : Calling
+Agent2 : Idle
+Agent3 : On Call 
+9. Suggested Tech Stack
+
+Since you are building modern systems.
+
+Frontend
+
+Next.js
+Tailwind
+React Query
+
+Backend
+
+NestJS
+
+Database
+
+PostgreSQL
+
+Cache
+
+Redis
+
+Queue
+
+RabbitMQ
+
+Object Storage
+
+MinIO (S3 compatible)
+
+Auth
+
+Auth.js
+10. Scalability Design
+
+When CRM grows:
+
+100 agents
+10k leads/day
+100k calls/day
+
+Architecture evolves.
+
+Load Balancer
+     │
+API Servers (multiple)
+     │
+Redis
+     │
+PostgreSQL Cluster
+     │
+Message Queue
+     │
+Worker Services
+
+Workers handle:
+
+• dialer calls
+• email sending
+• SMS sending
+• report generation
+
+11. Advanced Features (Pro CRM)
+
+Enterprise CRMs add:
+
+Predictive Dialer
+
+Auto calls leads.
+
+Lead Scoring
+
+AI scores leads.
+
+WhatsApp Integration
+
+Chat with leads.
+
+Call Transcription
+
+AI converts calls → text.
+
+Sentiment Analysis
+
+AI detects customer interest.
+
+12. Microservices (Advanced)
+
+Large systems split services.
+
+Auth Service
+Lead Service
+Call Service
+Notification Service
+Reporting Service
+13. Example Folder Structure
+crm
+ ├── apps
+ │   ├── api
+ │   ├── worker
+ │   └── dialer
+ │
+ ├── packages
+ │   ├── db
+ │   ├── auth
+ │   └── utils
+ │
+ └── services
+     ├── leads
+     ├── calls
+     ├── notifications
+1. Telecalling CRM — Product Overview
+
+A Telecalling CRM manages the entire lifecycle of a sales lead handled by call agents.
+
+Typical workflow:
+
+Lead Source
+   ↓
+Lead Captured
+   ↓
+Lead Assignment
+   ↓
+Agent Calls Lead
+   ↓
+Call Outcome Recorded
+   ↓
+Follow-up Scheduled
+   ↓
+Lead Converted / Lost
+
+Goal of system:
+
+• manage leads
+• track calls
+• track sales performance
+• automate follow-ups
+• analyze conversion data
+
+2. User Roles
+
+A CRM normally has three main roles.
+
+Admin
+
+Full control.
+
+Permissions:
+
+• manage users
+• configure system
+• assign leads
+• create automation rules
+• access all reports
+
+Manager
+
+Manages team.
+
+Permissions:
+
+• monitor agents
+• view reports
+• reassign leads
+
+Telecaller / Agent
+
+Sales operators.
+
+Permissions:
+
+• call leads
+• add notes
+• update status
+• schedule follow-ups
+
+3. Core CRM Modules
+
+The system is built around modules.
+
+Users
+Teams
+Leads
+Calls
+Notes
+Follow-ups
+Tasks
+Campaigns
+Activities
+Reports
+Automation
+4. Full Feature List
+Lead Management
+
+Features:
+
+• lead creation
+• duplicate detection
+• lead tagging
+• lead scoring
+• lead import/export
+• bulk upload
+
+Lead sources:
+
+Website
+Facebook Ads
+Google Ads
+Manual
+API
+Referral
+Lead Assignment
+
+Methods:
+
+Manual Assignment
+
+Manager assigns leads.
+
+Round Robin
+Lead1 → Agent1
+Lead2 → Agent2
+Lead3 → Agent3
+Lead4 → Agent1
+Smart Assignment
+
+Based on:
+
+• location
+• skill
+• workload
+
+Contact Management
+
+Each lead becomes a contact after qualification.
+
+Contact stores:
+
+• phone
+• email
+• address
+• company
+• notes
+
+Call Management
+
+Core of telecalling CRM.
+
+Features:
+
+• click-to-call
+• auto dialer
+• call logs
+• call recording
+• call duration tracking
+
+Call status:
+
+Connected
+No Answer
+Busy
+Invalid Number
+Interested
+Not Interested
+Follow-up Required
+Follow-up Management
+
+Agents schedule next contact.
+
+Example:
+
+Lead: Ravi Kumar
+Follow-up: 15 March
+Time: 11:30 AM
+Purpose: Send quotation
+
+System generates:
+
+• reminders
+• notifications
+
+Activity Timeline
+
+Every action creates an activity log.
+
+Example timeline:
+
+10:00 Lead Created
+10:05 Assigned to Agent
+10:10 Call Attempt
+10:11 Not Answered
+12:00 Follow-up Call
+12:05 Interested
+Notes
+
+Agents can write notes.
+
+Example:
+
+Customer wants 3kW solar system
+Asked about subsidy
+Follow-up tomorrow
+Task Management
+
+Agents receive tasks.
+
+Examples:
+
+Call customer
+Send brochure
+Schedule site visit
+Campaign Management
+
+Used for bulk outreach.
+
+Campaign types:
+
+SMS campaign
+Email campaign
+Call campaign
+WhatsApp campaign
+Reporting
+
+Managers track performance.
+
+Important reports:
+
+• calls per agent
+• leads per source
+• conversion rate
+• follow-up success
+
+5. Database Design (Production Schema)
+
+Using PostgreSQL.
+
+USERS
+users
+-----
+id (uuid)
+name
+email
+phone
+password_hash
+role
+team_id
+status
+created_at
+updated_at
+TEAMS
+teams
+-----
+id
+name
+manager_id
+created_at
+LEADS
+leads
+-----
+id
+name
+phone
+email
+company
+source
+status
+priority
+assigned_to
+created_at
+updated_at
+
+status:
+
+new
+contacted
+follow_up
+interested
+converted
+lost
+LEAD TAGS
+tags
+----
+id
+name
+lead_tags
+---------
+lead_id
+tag_id
+CALLS
+calls
+-----
+id
+lead_id
+agent_id
+call_status
+call_duration
+recording_url
+notes
+created_at
+FOLLOWUPS
+followups
+---------
+id
+lead_id
+agent_id
+scheduled_at
+status
+notes
+created_at
+NOTES
+lead_notes
+----------
+id
+lead_id
+agent_id
+note
+created_at
+ACTIVITIES
+activities
+----------
+id
+lead_id
+user_id
+activity_type
+description
+created_at
+TASKS
+tasks
+-----
+id
+title
+lead_id
+assigned_to
+due_date
+status
+created_at
+CAMPAIGNS
+campaigns
+---------
+id
+name
+type
+status
+created_at
+CAMPAIGN LEADS
+campaign_leads
+--------------
+campaign_id
+lead_id
+status
+6. Lead Lifecycle
+
+Lead moves through stages.
+
+New
+ ↓
+Assigned
+ ↓
+Contacted
+ ↓
+Interested
+ ↓
+Follow-up
+ ↓
+Converted
+
+or
+
+Lost
+7. API Design
+
+Example REST API.
+
+Create Lead
+POST /leads
+
+Payload:
+
+{
+ "name": "Rahul Sharma",
+ "phone": "9999999999",
+ "source": "facebook_ads"
+}
+Get Leads
+GET /leads
+
+Filters:
+
+/leads?status=new
+/leads?assigned_to=agent_id
+Record Call
+POST /calls
+
+Payload:
+
+{
+ "lead_id": "uuid",
+ "status": "connected",
+ "duration": 180
+}
+Schedule Follow-up
+POST /followups
+8. Backend Architecture
+
+Typical architecture:
+
+Frontend (Next.js)
+        │
+        ▼
+API Layer (NestJS)
+        │
+        ├── Auth Service
+        ├── Lead Service
+        ├── Call Service
+        ├── Campaign Service
+        └── Reporting Service
+        │
+        ▼
+PostgreSQL
+9. Telephony Integration
+
+External telephony providers handle calls.
+
+Examples:
+
+• Exotel
+• Twilio
+• Knowlarity
+
+Call process:
+
+Agent clicks "Call"
+       ↓
+API sends request to telephony provider
+       ↓
+Provider connects agent and customer
+       ↓
+Call recording stored
+       ↓
+Call data pushed to CRM
+10. Automation Engine
+
+Automation triggers actions.
+
+Example rules:
+
+IF lead_created
+THEN assign_to_agent
+IF followup_due
+THEN send_notification
+
+Automation components:
+
+Triggers
+Conditions
+Actions
+11. Real-Time Features
+
+Use WebSockets.
+
+Real-time events:
+
+• new lead assigned
+• call started
+• call ended
+• follow-up reminder
+
+12. Analytics
+
+Important metrics.
+
+Agent Metrics
+
+• calls/day
+• talk time
+• conversion rate
+
+Sales Metrics
+
+• revenue per agent
+• leads per campaign
+
+13. Security
+
+Essential security.
+
+Authentication:
+
+JWT tokens
+
+Authorization:
+
+Role based access control
+
+Other security:
+
+• rate limiting
+• audit logs
+• encrypted passwords
+
+14. Scaling Architecture
+
+Small system:
+
+Frontend
+Backend
+PostgreSQL
+
+Medium system:
+
+Load Balancer
+   │
+API Servers
+   │
+Redis Cache
+   │
+PostgreSQL
+
+Large system:
+
+CDN
+ │
+Load Balancer
+ │
+API Cluster
+ │
+Redis Cluster
+ │
+Kafka / RabbitMQ
+ │
+Microservices
+ │
+PostgreSQL Cluster
+15. Microservices (Enterprise)
+
+Large CRM splits services.
+
+Auth Service
+Lead Service
+Call Service
+Notification Service
+Campaign Service
+Analytics Service
+
+Benefits:
+
+• scalability
+• independent deployment
+
+16. Infrastructure
+
+Typical deployment.
+
+Cloud:
+
+AWS
+GCP
+Azure
+
+Infrastructure:
+
+Docker
+Kubernetes
+CI/CD
+17. Advanced AI Features
+
+Modern CRMs add AI.
+
+AI Call Transcription
+
+Speech → text.
+
+Sentiment Analysis
+
+Detect interest.
+
+Lead Scoring
+
+Predict conversion probability.
+
+18. Folder Structure Example
+crm-platform
+ ├── apps
+ │   ├── api
+ │   ├── worker
+ │   └── dialer
+ │
+ ├── packages
+ │   ├── database
+ │   ├── auth
+ │   └── utils
+ │
+ └── services
+     ├── leads
+     ├── calls
+     ├── campaigns
+     └── analytics
+Final Advice (Important)
+
+For your first version, build a monolithic architecture:
+
+Frontend
+
+Next.js
+
+Backend
+
+NestJS
+
+Database
+
+PostgreSQL
+
+Other tools
+
+Redis
+RabbitMQ
+MinIO
+
+This architecture is powerful enough for 200–500 agents.  1. The Self-Sufficient Architecture Stack
+To keep everything in-house, we are replacing cloud APIs with self-hosted infrastructure. Every component here can be containerized using Docker for a seamless local setup and pushed directly to an environment like AWS when you are ready for production.
+
+Frontend (Agent UI & Softphone): Built with Next.js. It serves as the dashboard for leads and includes a built-in WebRTC client (using a library like SIP.js). The browser becomes the physical phone, connecting via secure WebSockets (WSS).
+
+Telephony Engine (The Internal PBX): Asterisk or FreeSWITCH. This sits at the heart of the system. It registers your frontend softphones, manages the dial plan, handles inbound/outbound routing, and saves audio recordings directly to your local server storage.
+
+Backend API Core: Node.js/Express. This handles CRUD operations for your database, user authentication, and listens for internal events (AMI/ARI) from Asterisk (e.g., "Call Answered", "Call Ended").
+
+Database: PostgreSQL. A robust relational database is essential for handling the complex links between SIP credentials, agent states, call logs, and leads.
+
+Workflow Automation: A self-hosted instance of n8n. Instead of writing custom cron jobs for every business rule, you can deploy n8n in its own Docker container connected to your PostgreSQL database. When a call ends, your backend fires a local webhook to n8n, which can then process custom workflows (like moving leads to different lists or scheduling follow-up tasks).
+
+Queue/Cache: Redis. Used for real-time state management (knowing which agents are currently on a call) and handling asynchronous tasks.
+
+2. Core Features
+Browser-Based Calling: Agents log in, and their SIP extension automatically registers. No physical desk phones or desktop apps are needed.
+
+Automated Lead Distribution: The backend fetches "new" leads and routes them to available agents.
+
+Local Call Recording: Audio files (.wav or .mp3) are written directly to a local Docker volume. The backend serves these files to the Next.js frontend for playback.
+
+Internal Webhook Triggers: Dispositions (e.g., marking a call as "Interested") instantly trigger internal workflows for pipeline management.
+
+Carrier Independence: You plug in raw SIP trunks from any local telecom provider (e.g., Jio, Airtel, or Tata in India) directly into Asterisk, bypassing middleware platforms.
+
+3. Complete Database Schema (PostgreSQL)
+This schema is normalized and includes the necessary fields to handle internal SIP routing and self-hosted constraints.
+
+SQL
+-- Enable UUID extension
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+-- 1. Users/Agents
+-- Stores CRM login details AND internal SIP credentials for WebRTC registration
+CREATE TABLE users (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    full_name VARCHAR(255) NOT NULL,
+    email VARCHAR(255) UNIQUE NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    role VARCHAR(50) DEFAULT 'agent', -- 'admin', 'manager', 'agent'
+    sip_username VARCHAR(50) UNIQUE NOT NULL, -- e.g., '1001'
+    sip_password VARCHAR(255) NOT NULL, -- For Asterisk authentication
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 2. SIP Trunks (Telecom Providers)
+-- Manage your raw telecom connections directly from the database
+CREATE TABLE sip_trunks (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    provider_name VARCHAR(255) NOT NULL,
+    host VARCHAR(255) NOT NULL,
+    port INTEGER DEFAULT 5060,
+    username VARCHAR(255),
+    password VARCHAR(255),
+    prefix VARCHAR(10), -- e.g., dialing '9' to get an outside line
+    is_active BOOLEAN DEFAULT TRUE
+);
+
+-- 3. Campaigns
+CREATE TABLE campaigns (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name VARCHAR(255) NOT NULL,
+    description TEXT,
+    script TEXT, -- The pitch script agents read
+    status VARCHAR(50) DEFAULT 'draft', -- 'draft', 'active', 'paused', 'completed'
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 4. Leads
+CREATE TABLE leads (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    campaign_id UUID REFERENCES campaigns(id) ON DELETE CASCADE,
+    assigned_to UUID REFERENCES users(id) ON DELETE SET NULL,
+    first_name VARCHAR(100),
+    last_name VARCHAR(100),
+    phone_number VARCHAR(20) NOT NULL,
+    alt_phone_number VARCHAR(20),
+    email VARCHAR(255),
+    company VARCHAR(255),
+    status VARCHAR(50) DEFAULT 'new', -- 'new', 'calling', 'contacted', 'converted', 'dead'
+    last_contacted_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(campaign_id, phone_number) -- Prevent duplicate leads in the same campaign
+);
+
+-- 5. Call Logs
+-- Tracks the actual telephony events from Asterisk
+CREATE TABLE calls (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    lead_id UUID REFERENCES leads(id) ON DELETE SET NULL,
+    user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    internal_call_id VARCHAR(255) UNIQUE, -- SIP Call-ID from Asterisk
+    direction VARCHAR(20) NOT NULL, -- 'inbound', 'outbound'
+    status VARCHAR(50), -- 'ringing', 'answered', 'missed', 'failed'
+    duration_seconds INTEGER DEFAULT 0,
+    local_recording_path TEXT, -- e.g., '/var/spool/asterisk/monitor/2026/03/12/call_123.wav'
+    disposition VARCHAR(100), -- Agent's tag (e.g., 'Not Interested', 'Callback requested')
+    agent_notes TEXT,
+    started_at TIMESTAMP WITH TIME ZONE,
+    ended_at TIMESTAMP WITH TIME ZONE
+);
+
+-- 6. Scheduled Tasks / Follow-ups
+-- Can be polled by Redis/Backend or trigger n8n workflows
+CREATE TABLE tasks (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    lead_id UUID REFERENCES leads(id) ON DELETE CASCADE,
+    user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+    task_type VARCHAR(50), -- 'call', 'email', 'meeting'
+    scheduled_for TIMESTAMP WITH TIME ZONE NOT NULL,
+    status VARCHAR(50) DEFAULT 'pending', -- 'pending', 'completed', 'cancelled'
+    notes TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Indexes for performance
+CREATE INDEX idx_leads_phone ON leads(phone_number);
+CREATE INDEX idx_calls_user_id ON calls(user_id);
+CREATE INDEX idx_calls_lead_id ON calls(lead_id);
+CREATE INDEX idx_tasks_scheduled_for ON tasks(scheduled_for);
+4. Step-by-Step Implementation Flow
+Container Setup: Create a docker-compose.yml that spins up PostgreSQL, Redis, Node.js, Next.js, n8n, and Asterisk simultaneously.
+
+PBX Configuration: Configure Asterisk's pjsip.conf to read SIP endpoints directly from your PostgreSQL users table using ODBC (so you don't have to manually edit text files when adding a new agent).
+
+Frontend Softphone: Implement SIP.js in your Next.js app. When an agent logs in, fetch their sip_username and sip_password from the backend, and register them via WSS to the Asterisk container.
+
+The Call Action: * Agent clicks "Call" on a lead.
+
+Next.js tells SIP.js to dial the phone_number.
+
+Asterisk receives the WSS request, looks up the active SIP Trunk route, and bridges the call to the outside telecom network.
+
+Asterisk begins recording the bridged channel to its local storage.
+
+Post-Call Automation: Asterisk hangs up. Your Node.js backend catches the "Hangup" event, calculates the duration, updates the calls table, and pings your local n8n instance to trigger any necessary follow-up tasks.  
+TELECALLING CRM
+Complete System Design, Features & Database Schema
+Enterprise Architecture Blueprint
+
+Document Type	System Design & Architecture Specification
+Version	1.0 — Full Design
+Scope	Telecalling CRM — All Modules, Features, Database Schema
+Architecture	Microservices + REST API + Real-time WebSocket
+Database	PostgreSQL (Primary) + Redis (Cache) + MongoDB (Logs)
+
+1. SYSTEM OVERVIEW
+
+A Telecalling CRM (Customer Relationship Management) is a specialized platform built for call centers, inside sales teams, and telemarketing operations. It manages the complete lifecycle of customer interactions — from lead ingestion and auto-dialing to call logging, follow-ups, agent performance tracking, and executive reporting.
+
+1.1 Core Objectives
+    • Centralize all lead and contact data for agent consumption
+    • Automate dialing, scheduling, and follow-up workflows
+    • Capture real-time call outcomes with disposition codes
+    • Provide supervisors and managers with live dashboards and KPIs
+    • Ensure compliance with TRAI, TCPA, and Do-Not-Call regulations
+    • Integrate telephony systems (VoIP, PBX, Cloud Dialers)
+
+1.2 High-Level Architecture
+The system follows a microservices architecture deployed on Kubernetes, with each service independently scalable and fault-tolerant.
+
+Frontend Layer	Backend Services	Data Layer
+React.js Web App
+Mobile App (React Native)
+Supervisor Dashboard	Auth Service (JWT/OAuth2)
+Lead Service
+Call Service + Telephony
+Reporting Service
+Notification Service	PostgreSQL (Primary DB)
+Redis (Cache + Sessions)
+MongoDB (Call Logs)
+S3 / MinIO (Recordings)
+Elasticsearch (Search)
+
+
+2. FEATURES & MODULES
+
+2.1 Lead Management Module
+The core of the CRM — manages the entire lead lifecycle from acquisition to conversion or disqualification.
+    • Lead Ingestion: Bulk CSV/Excel import, API webhook integration, manual entry form
+    • Lead Scoring: Rule-based and ML-based scoring engine (0-100 score) based on demographics, source quality, and engagement history
+    • Lead Assignment: Round-robin, skill-based routing, territory-based, or manual supervisor assignment
+    • Lead Stages: New → Contacted → Interested → Negotiation → Won / Lost / Not Interested
+    • Duplicate Detection: Automatic merging based on phone, email, and name similarity
+    • Lead Recycling: Auto-reassign stale leads after configurable inactivity period
+    • DNC Compliance: Real-time Do-Not-Call registry check on import and before dialing
+
+2.2 Contact & Account Management
+    • Unified Contact Profile: Full 360-degree view — history, notes, documents, call recordings
+    • Account Hierarchy: Associate multiple contacts under a single company/account
+    • Custom Fields: Admin-configurable dynamic fields per lead type or campaign
+    • Tags & Segmentation: Multi-label tagging for targeted campaigns and filtering
+    • Communication Timeline: Chronological log of all calls, emails, SMS, and WhatsApp interactions
+
+2.3 Telephony & Dialer Module
+The heart of a telecalling CRM — integrated with cloud telephony providers (Exotel, Knowlarity, Twilio, AWS Connect, Ozonetel).
+    • Preview Dialer: Agent reviews lead before clicking to call
+    • Progressive Dialer: System auto-dials next lead when agent is free
+    • Predictive Dialer: Algorithm dials multiple leads simultaneously, connects agent only on answer
+    • Power Dialer: One-to-one automated dialing without answer prediction
+    • Click-to-Call: One-click dialing from browser with WebRTC or SIP integration
+    • IVR Integration: Inbound IVR tree routing to agents or queues
+    • Call Conferencing: 3-way merge for warm transfers to seniors or specialists
+    • Call Transfer: Blind and warm transfer between agents
+    • Hold & Mute: Standard telephony controls
+    • Call Recording: Auto-record all calls, stored in S3 with playback in UI
+    • Voicemail Drop: Pre-recorded voicemail drop when call goes unanswered
+
+2.4 Call Logging & Disposition
+    • Disposition Codes: Configurable outcome codes (Interested, Callback, Not Reachable, DNC, Wrong Number, etc.)
+    • Auto Call Log: Duration, timestamp, recording URL, agent ID auto-captured
+    • Wrap-up Timer: Mandatory post-call wrap-up period for notes entry
+    • Call Notes: Rich-text notes with templates, auto-saved during call
+    • Callback Scheduling: Schedule follow-up calls with date/time, auto-populate in agent queue
+
+2.5 Campaign Management
+    • Campaign Creation: Name, goal, product, date range, dialing hours, agent pool assignment
+    • Lead List Mapping: Assign one or more lead lists to a campaign
+    • Dialing Rules: Call attempt limits, retry intervals, time zone restrictions, DND hours
+    • Campaign Pacing: Control calls-per-minute to match staffed agent count
+    • A/B Script Testing: Run two call scripts and compare conversion rates
+    • Campaign Analytics: Real-time and historical metrics per campaign
+
+2.6 Agent Management
+    • Agent Profiles: Name, skills, languages, team, supervisor, extension number
+    • Role-Based Access Control (RBAC): Agent / Team Lead / Supervisor / Manager / Admin
+    • Agent Status: Available, On Call, Wrap-up, Break, Offline — real-time tracking
+    • Skill-Based Routing: Match leads to agents based on product knowledge, language, geography
+    • Target & Quota Setting: Daily/weekly/monthly call and conversion targets per agent
+    • Breaks & Attendance: Clock-in/out, break tracking integrated with status
+
+2.7 Real-time Supervisor Dashboard
+    • Live Agent Monitor: View all agents with status, current call duration, calls made today
+    • Barge-in / Listen: Supervisor can silently listen to any live call
+    • Whisper Coaching: Supervisor speaks to agent without customer hearing
+    • Wall Board: Large-screen TV-friendly view of team KPIs and leaderboard
+    • Queue Monitor: Inbound queue length, wait times, abandoned call rates
+    • Alert Rules: Trigger alerts if agent is in wrap-up too long, talk time too short, etc.
+
+2.8 Reporting & Analytics
+    • Agent Performance Report: Calls made, talk time, conversion rate, AHT, breaks
+    • Campaign Reports: CPL, CPC, conversion funnel, lead stage distribution
+    • Call Quality Reports: Recording review scores, first-call resolution rate
+    • Revenue Reports: Pipeline value, won/lost deals, revenue attributed per agent
+    • Custom Report Builder: Drag-and-drop field selector with filters and grouping
+    • Scheduled Reports: Auto-email daily/weekly reports to managers
+    • Export: CSV, Excel, PDF export of all reports
+
+2.9 Workflow & Automation
+    • Trigger-Action Engine: If [condition] Then [action] — e.g., if lead called 5 times with no answer, mark as DNC
+    • Auto Follow-up SMS/Email: Send template message on specific dispositions
+    • Lead Escalation: Auto-escalate high-value leads to senior agents after N failed attempts
+    • SLA Alerts: Warn agent if callback SLA is about to breach
+    • Drip Campaigns: Multi-step outreach sequences across call, SMS, email
+
+2.10 Communication Channels
+    • Outbound/Inbound Calling: VoIP-based via Twilio, Exotel, AWS Connect
+    • SMS: Send/receive SMS with template library
+    • WhatsApp Business API: Send messages, receive replies in unified inbox
+    • Email: Outbound email with tracking (open/click rates)
+    • Unified Inbox: All channel replies consolidated in one agent view
+
+
+3. DETAILED SYSTEM DESIGN
+
+3.1 Technology Stack
+Layer	Technology	Purpose
+Frontend	React.js + TypeScript	Agent UI, Admin Panel, Dashboards
+Mobile	React Native	Agent Mobile App
+Backend API	Node.js + Express / NestJS	RESTful API Gateway, Microservices
+Real-time	Socket.io + Redis Pub/Sub	Live call events, agent status updates
+Telephony	Twilio / Exotel / Asterisk	VoIP calls, WebRTC, SIP trunking
+Primary DB	PostgreSQL 15+	Transactional data, leads, agents, calls
+Cache	Redis 7	Sessions, rate limiting, real-time states
+Document DB	MongoDB	Call logs, audit trails, flexible event data
+Search	Elasticsearch	Full-text search across leads and contacts
+File Storage	AWS S3 / MinIO	Call recordings, uploaded documents
+Message Queue	RabbitMQ / Apache Kafka	Async tasks, dialer events, notifications
+Deployment	Docker + Kubernetes (EKS/GKE)	Container orchestration, auto-scaling
+Monitoring	Prometheus + Grafana + Sentry	Metrics, alerting, error tracking
+Auth	JWT + OAuth2 + SAML	Authentication, SSO, MFA
+
+3.2 Microservices Architecture
+Each service owns its own database schema (Database per Service pattern) and communicates via REST (synchronous) or Message Queue (asynchronous).
+    • API Gateway: Nginx + Kong — routing, rate limiting, auth token validation, load balancing
+    • Auth Service: JWT issuance, refresh tokens, role management, RBAC policies, SSO/SAML
+    • Lead Service: CRUD for leads, assignment logic, scoring engine, DNC validation
+    • Contact Service: Accounts, contacts, interaction timeline, document management
+    • Call Service: CDR management, dialer orchestration, telephony webhook handling
+    • Campaign Service: Campaign config, lead list linking, dialing schedule management
+    • Agent Service: Agent profiles, status tracking, targets, team hierarchy
+    • Reporting Service: Pre-aggregated metrics, report generation, scheduled delivery
+    • Notification Service: SMS, Email, WhatsApp dispatch via third-party APIs
+    • Workflow Engine: Event-driven automation, trigger evaluation, action execution
+
+3.3 Dialer Architecture
+The Predictive Dialer is the most complex component. It runs as a stateful microservice with the following pipeline:
+    • Step 1 — Lead Queue: Campaign scheduler populates Redis-backed dialing queue sorted by priority score
+    • Step 2 — Agent Pool Monitor: Real-time WebSocket tracks available agent count
+    • Step 3 — Dial Ratio Calculation: Algorithm adjusts dial-to-agent ratio based on average answer rate, call duration, and available agents
+    • Step 4 — Outbound Dial: Telephony API (Twilio/Exotel) fires outbound calls to lead numbers
+    • Step 5 — Answer Detection: AMD (Answering Machine Detection) filters voicemails and auto-responses
+    • Step 6 — Call Bridging: Connected call bridged to first available agent within 2 seconds
+    • Step 7 — CDR Write: Call Detail Record written to PostgreSQL on hangup with all metadata
+
+
+4. DATABASE SCHEMA
+
+The primary database is PostgreSQL. The schema is organized around the core business entities. UUID primary keys are used for global uniqueness across microservices. All tables include created_at, updated_at, and deleted_at (soft delete) timestamps.
+
+4.1 Core Tables
+Table: users
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Unique identifier
+tenant_id	UUID	FK → tenants, NOT NULL	Multi-tenancy: which organization
+email	VARCHAR(255)	UNIQUE, NOT NULL	Login email address
+phone	VARCHAR(20)	NULL	User mobile number
+password_hash	TEXT	NOT NULL	bcrypt hashed password
+first_name	VARCHAR(100)	NOT NULL	Agent first name
+last_name	VARCHAR(100)	NOT NULL	Agent last name
+role	ENUM	NOT NULL	agent | team_lead | supervisor | manager | admin
+extension	VARCHAR(20)	NULL	VoIP extension number
+status	ENUM	DEFAULT 'offline'	available | on_call | wrap_up | break | offline
+team_id	UUID	FK → teams, NULL	Team assignment
+supervisor_id	UUID	FK → users, NULL	Reporting supervisor
+is_active	BOOLEAN	DEFAULT TRUE	Account active flag
+last_login_at	TIMESTAMPTZ	NULL	Last login timestamp
+created_at	TIMESTAMPTZ	DEFAULT NOW()	Record creation time
+updated_at	TIMESTAMPTZ	DEFAULT NOW()	Last update time
+deleted_at	TIMESTAMPTZ	NULL	Soft delete timestamp
+
+Table: tenants
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Tenant unique ID
+name	VARCHAR(255)	NOT NULL	Organization name
+subdomain	VARCHAR(100)	UNIQUE, NOT NULL	CRM subdomain slug
+plan	ENUM	NOT NULL	starter | growth | enterprise
+max_agents	INTEGER	NOT NULL	Licensed agent seats
+telephony_provider	VARCHAR(50)	NULL	twilio | exotel | knowlarity
+telephony_api_key	TEXT	ENCRYPTED	Encrypted API credentials
+created_at	TIMESTAMPTZ	DEFAULT NOW()	Tenant registration date
+
+Table: teams
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Team unique ID
+tenant_id	UUID	FK → tenants, NOT NULL	Owning organization
+name	VARCHAR(100)	NOT NULL	Team name
+supervisor_id	UUID	FK → users, NULL	Team supervisor
+created_at	TIMESTAMPTZ	DEFAULT NOW()	Creation timestamp
+
+4.2 Lead & Contact Tables
+Table: leads
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Lead unique identifier
+tenant_id	UUID	FK → tenants, NOT NULL	Owning tenant
+first_name	VARCHAR(100)	NOT NULL	Lead first name
+last_name	VARCHAR(100)	NULL	Lead last name
+phone_primary	VARCHAR(20)	NOT NULL	Primary contact number
+phone_secondary	VARCHAR(20)	NULL	Alternate number
+email	VARCHAR(255)	NULL	Email address
+company	VARCHAR(255)	NULL	Company/organization
+source	VARCHAR(100)	NULL	web | referral | csv_import | api | facebook_ad
+status	ENUM	DEFAULT 'new'	new | contacted | interested | negotiation | won | lost | dnc
+score	SMALLINT	DEFAULT 0	Lead quality score 0-100
+assigned_to	UUID	FK → users, NULL	Assigned agent
+campaign_id	UUID	FK → campaigns, NULL	Source campaign
+is_dnc	BOOLEAN	DEFAULT FALSE	On Do-Not-Call list
+dnc_registered_at	TIMESTAMPTZ	NULL	When added to DNC
+last_contacted_at	TIMESTAMPTZ	NULL	Last call/contact time
+next_followup_at	TIMESTAMPTZ	NULL	Scheduled callback time
+custom_fields	JSONB	DEFAULT '{}'	Tenant-configurable extra fields
+tags	TEXT[]	DEFAULT '{}'	Array of label strings
+city	VARCHAR(100)	NULL	Lead city
+state	VARCHAR(100)	NULL	Lead state/province
+country	VARCHAR(10)	DEFAULT 'IN'	ISO 2-letter country code
+created_at	TIMESTAMPTZ	DEFAULT NOW()	Lead creation time
+updated_at	TIMESTAMPTZ	DEFAULT NOW()	Last update time
+deleted_at	TIMESTAMPTZ	NULL	Soft delete
+
+Table: accounts
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Account identifier
+tenant_id	UUID	FK → tenants, NOT NULL	Owning tenant
+name	VARCHAR(255)	NOT NULL	Company/account name
+industry	VARCHAR(100)	NULL	Industry vertical
+website	VARCHAR(255)	NULL	Company website URL
+annual_revenue	NUMERIC(18,2)	NULL	Estimated annual revenue
+employee_count	INTEGER	NULL	Headcount
+owner_id	UUID	FK → users, NULL	Account owner (agent)
+created_at	TIMESTAMPTZ	DEFAULT NOW()	Creation timestamp
+
+
+4.3 Call & Telephony Tables
+Table: calls
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Unique call record ID
+tenant_id	UUID	FK → tenants, NOT NULL	Owning tenant
+lead_id	UUID	FK → leads, NOT NULL	Lead who was called
+agent_id	UUID	FK → users, NOT NULL	Agent who made the call
+campaign_id	UUID	FK → campaigns, NULL	Campaign context
+call_direction	ENUM	NOT NULL	inbound | outbound
+call_type	ENUM	NOT NULL	preview | progressive | predictive | manual
+phone_dialed	VARCHAR(20)	NOT NULL	Number that was dialed
+telephony_call_sid	VARCHAR(100)	UNIQUE, NULL	Provider call SID (Twilio etc)
+status	ENUM	NOT NULL	initiated | ringing | in_progress | completed | failed | no_answer | busy
+disposition_id	UUID	FK → dispositions, NULL	Call outcome code
+started_at	TIMESTAMPTZ	NULL	Call connect time
+ended_at	TIMESTAMPTZ	NULL	Call end time
+duration_seconds	INTEGER	DEFAULT 0	Total call duration
+talk_time_seconds	INTEGER	DEFAULT 0	Active talk time
+hold_time_seconds	INTEGER	DEFAULT 0	Time on hold
+recording_url	TEXT	NULL	S3 URL of call recording
+notes	TEXT	NULL	Agent call notes
+is_amd	BOOLEAN	DEFAULT FALSE	True if answering machine detected
+created_at	TIMESTAMPTZ	DEFAULT NOW()	CDR creation time
+
+Table: dispositions
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Disposition unique ID
+tenant_id	UUID	FK → tenants, NOT NULL	Tenant scope
+name	VARCHAR(100)	NOT NULL	Display name (e.g. 'Interested')
+code	VARCHAR(50)	NOT NULL	System code (e.g. 'INTERESTED')
+category	ENUM	NOT NULL	positive | negative | neutral | callback | dnc
+is_callback	BOOLEAN	DEFAULT FALSE	Requires follow-up scheduling
+color_hex	CHAR(7)	DEFAULT '#888888'	UI badge color
+is_active	BOOLEAN	DEFAULT TRUE	Available for agents
+sort_order	SMALLINT	DEFAULT 0	Display order in dropdown
+
+Table: callbacks
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Callback record ID
+lead_id	UUID	FK → leads, NOT NULL	Lead to call back
+agent_id	UUID	FK → users, NOT NULL	Assigned agent
+call_id	UUID	FK → calls, NULL	Original call that triggered it
+scheduled_at	TIMESTAMPTZ	NOT NULL	Callback scheduled time
+notes	TEXT	NULL	Reason / instructions
+status	ENUM	DEFAULT 'pending'	pending | completed | missed | cancelled
+completed_at	TIMESTAMPTZ	NULL	Actual completion time
+created_at	TIMESTAMPTZ	DEFAULT NOW()	Creation timestamp
+
+4.4 Campaign Tables
+Table: campaigns
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Campaign unique ID
+tenant_id	UUID	FK → tenants, NOT NULL	Owning tenant
+name	VARCHAR(255)	NOT NULL	Campaign display name
+description	TEXT	NULL	Campaign description/goal
+type	ENUM	NOT NULL	outbound | inbound | blended
+dialer_mode	ENUM	NOT NULL	preview | progressive | predictive | power
+status	ENUM	DEFAULT 'draft'	draft | active | paused | completed | archived
+start_date	DATE	NOT NULL	Campaign start date
+end_date	DATE	NULL	Campaign end date
+calling_start_time	TIME	DEFAULT '09:00'	Daily calling window start
+calling_end_time	TIME	DEFAULT '20:00'	Daily calling window end
+timezone	VARCHAR(50)	DEFAULT 'Asia/Kolkata'	Campaign timezone
+max_attempts_per_lead	SMALLINT	DEFAULT 5	Max call attempts before DNC
+retry_interval_hours	SMALLINT	DEFAULT 4	Hours between retry attempts
+script_id	UUID	FK → scripts, NULL	Linked call script
+product_id	UUID	FK → products, NULL	Product being promoted
+created_by	UUID	FK → users, NOT NULL	Creator user ID
+created_at	TIMESTAMPTZ	DEFAULT NOW()	Creation timestamp
+updated_at	TIMESTAMPTZ	DEFAULT NOW()	Last update time
+
+Table: campaign_agents
+Column Name	Data Type	Constraints	Description
+campaign_id	UUID	FK → campaigns, PK	Campaign reference
+agent_id	UUID	FK → users, PK	Agent reference
+assigned_at	TIMESTAMPTZ	DEFAULT NOW()	Assignment date
+daily_target	INTEGER	NULL	Per-agent daily call target
+
+Table: campaign_lead_lists
+Column Name	Data Type	Constraints	Description
+campaign_id	UUID	FK → campaigns, PK	Campaign reference
+lead_list_id	UUID	FK → lead_lists, PK	Lead list reference
+priority	SMALLINT	DEFAULT 1	Dialing priority (higher = first)
+added_at	TIMESTAMPTZ	DEFAULT NOW()	When list was linked
+
+Table: lead_lists
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Lead list ID
+tenant_id	UUID	FK → tenants, NOT NULL	Owning tenant
+name	VARCHAR(255)	NOT NULL	List name
+total_leads	INTEGER	DEFAULT 0	Cached lead count
+imported_by	UUID	FK → users, NOT NULL	Who uploaded this list
+source_file	TEXT	NULL	S3 URL of original import file
+created_at	TIMESTAMPTZ	DEFAULT NOW()	Import timestamp
+
+
+4.5 Agent Performance & Reporting Tables
+Table: agent_daily_stats
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Stat record ID
+agent_id	UUID	FK → users, NOT NULL	Agent reference
+tenant_id	UUID	FK → tenants, NOT NULL	Tenant reference
+stat_date	DATE	NOT NULL	Date of the stats
+calls_made	INTEGER	DEFAULT 0	Total outbound calls
+calls_answered	INTEGER	DEFAULT 0	Calls where lead answered
+calls_converted	INTEGER	DEFAULT 0	Calls with positive disposition
+total_talk_time	INTEGER	DEFAULT 0	Total talk seconds
+avg_handle_time	NUMERIC(8,2)	DEFAULT 0	Average call handle time (sec)
+total_break_time	INTEGER	DEFAULT 0	Total break seconds
+login_time	TIMESTAMPTZ	NULL	First login of the day
+logout_time	TIMESTAMPTZ	NULL	Last logout of the day
+callbacks_scheduled	INTEGER	DEFAULT 0	Follow-ups scheduled
+callbacks_completed	INTEGER	DEFAULT 0	Follow-ups completed
+unique_constraint	UNIQUE	(agent_id, stat_date)	One record per agent per day
+
+Table: agent_status_logs
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Status log ID
+agent_id	UUID	FK → users, NOT NULL	Agent reference
+status	ENUM	NOT NULL	available | on_call | wrap_up | break | offline
+reason	VARCHAR(100)	NULL	Break reason or note
+started_at	TIMESTAMPTZ	NOT NULL	Status start time
+ended_at	TIMESTAMPTZ	NULL	Status end time (NULL if current)
+duration_seconds	INTEGER	NULL	Computed on end (via trigger)
+
+4.6 Supporting Tables
+Table: scripts
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Script ID
+tenant_id	UUID	FK → tenants, NOT NULL	Owning tenant
+name	VARCHAR(255)	NOT NULL	Script name
+content	TEXT	NOT NULL	Rich-text HTML script content
+version	SMALLINT	DEFAULT 1	Version number
+created_by	UUID	FK → users, NOT NULL	Author
+created_at	TIMESTAMPTZ	DEFAULT NOW()	Creation time
+
+Table: audit_logs
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Audit record ID
+tenant_id	UUID	FK → tenants, NOT NULL	Tenant scope
+user_id	UUID	FK → users, NULL	Who performed the action
+entity_type	VARCHAR(50)	NOT NULL	lead | call | campaign | user
+entity_id	UUID	NOT NULL	ID of changed record
+action	VARCHAR(50)	NOT NULL	create | update | delete | status_change
+old_values	JSONB	NULL	Before-state snapshot
+new_values	JSONB	NULL	After-state snapshot
+ip_address	INET	NULL	Client IP address
+created_at	TIMESTAMPTZ	DEFAULT NOW()	Event timestamp
+
+Table: notifications
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Notification ID
+tenant_id	UUID	FK → tenants, NOT NULL	Tenant scope
+recipient_id	UUID	FK → users, NOT NULL	Target user
+type	VARCHAR(50)	NOT NULL	callback_due | lead_assigned | sla_breach | report_ready
+title	VARCHAR(255)	NOT NULL	Notification headline
+body	TEXT	NULL	Notification details
+entity_type	VARCHAR(50)	NULL	Related entity type
+entity_id	UUID	NULL	Related entity ID
+is_read	BOOLEAN	DEFAULT FALSE	Read status
+read_at	TIMESTAMPTZ	NULL	When user read it
+created_at	TIMESTAMPTZ	DEFAULT NOW()	Notification creation time
+
+
+5. DATABASE INDEXES & OPTIMIZATION
+
+5.1 Key Indexes
+Critical indexes for query performance in a high-volume telecalling environment:
+
+Index	Table	Purpose
+idx_leads_tenant_assigned	leads	Filter leads by tenant + agent (agent's call queue)
+idx_leads_status_score	leads	Sort leads by score for predictive dialing priority
+idx_leads_phone_primary	leads	Fast DNC check and duplicate detection
+idx_leads_next_followup	leads	Scheduler queries for due callbacks
+idx_calls_agent_date	calls	Agent daily stats aggregation
+idx_calls_lead_id	calls	Load all calls for a lead's timeline
+idx_calls_campaign_date	calls	Campaign performance analytics
+idx_agent_status_logs_agent	agent_status_logs	Agent shift reports
+idx_callbacks_scheduled_at	callbacks	Alert daemon for upcoming callbacks
+idx_audit_logs_entity	audit_logs	Entity-level audit trail lookup
+
+5.2 Partitioning Strategy
+    • calls table: Range partition by created_at (monthly partitions) — queries for recent calls avoid full table scans
+    • agent_status_logs: Range partition by started_at (monthly) — historical data auto-archived
+    • audit_logs: Range partition by created_at (monthly) with pg_partman for automated management
+    • agent_daily_stats: Already date-scoped, add BRIN index on stat_date for linear scan optimization
+
+
+6. SECURITY & COMPLIANCE
+
+6.1 Security Design
+    • Multi-Tenancy: Row-Level Security (RLS) enforced in PostgreSQL — tenant_id on every query
+    • Authentication: JWT (15-min access token) + refresh token (7-day, rotated on use)
+    • MFA: TOTP-based two-factor authentication for supervisor and admin roles
+    • Password Policy: bcrypt (cost 12), minimum length 10, complexity rules
+    • API Rate Limiting: Per-IP and per-agent via Kong API Gateway
+    • Encryption at Rest: Database-level encryption (AWS RDS AES-256), S3 SSE for recordings
+    • Encryption in Transit: TLS 1.3 for all API communication, SRTP for VoIP
+    • Secret Management: AWS Secrets Manager / HashiCorp Vault for API keys
+    • IP Whitelisting: Admin panel access restricted to office IP ranges
+
+6.2 Compliance Features
+    • TRAI Compliance (India): DNC registry integration, mandatory opt-out handling, calling hours enforcement (9am-9pm)
+    • TCPA Compliance (US): Written consent tracking, time-zone-aware calling restrictions, opt-out logging
+    • GDPR: Data subject access request (DSAR) workflow, right to erasure via soft delete and anonymization
+    • Call Recording Consent: Auto-play consent message at start of call with log of consent given
+    • Data Retention Policy: Configurable auto-purge of recordings after N months, audit log archival
+    • SOC 2 Readiness: Comprehensive audit logging, access reviews, penetration testing schedule
+
+
+7. API DESIGN
+
+The CRM exposes a RESTful API following OpenAPI 3.0 specification. All endpoints require Bearer JWT authentication and are scoped to the authenticated tenant via middleware.
+
+7.1 Core API Endpoints
+Method	Endpoint	Description
+POST	/api/auth/login	Authenticate user, return JWT + refresh token
+POST	/api/auth/refresh	Rotate refresh token, issue new access token
+GET	/api/leads	Paginated lead list with filters & sort
+POST	/api/leads	Create single lead
+GET	/api/leads/:id	Get lead detail with timeline
+PATCH	/api/leads/:id	Partial update lead fields
+POST	/api/leads/import	Bulk import via CSV/Excel file upload
+GET	/api/leads/:id/calls	All call history for a lead
+GET	/api/calls	Call log with filters (date, agent, disposition)
+POST	/api/calls/:id/disposition	Set disposition + notes post-call
+GET	/api/campaigns	List campaigns with stats
+POST	/api/campaigns	Create new campaign
+PATCH	/api/campaigns/:id/status	Activate, pause, or archive campaign
+GET	/api/campaigns/:id/stats	Live campaign performance metrics
+GET	/api/agents	List agents with current status
+GET	/api/agents/:id/stats	Agent performance stats for date range
+POST	/api/callbacks	Schedule a callback
+GET	/api/callbacks/due	Get callbacks due in next 30 minutes
+GET	/api/reports/agent-performance	Agent performance report
+GET	/api/reports/campaign	Campaign analytics report
+POST	/api/dialer/next-lead	Pop next lead from dialing queue
+POST	/api/dialer/start-call	Initiate outbound call via telephony API
+POST	/api/telephony/webhook	Receive telephony provider call events
+
+
+8. SCALABILITY & DEPLOYMENT
+
+8.1 Scalability Design
+    • Horizontal Scaling: All services stateless — scale by adding Pod replicas in Kubernetes HPA
+    • Database Read Replicas: PostgreSQL read replicas for reporting queries; write to primary only
+    • Connection Pooling: PgBouncer pool for PostgreSQL (max 10k connections mapped to 200 DB connections)
+    • Redis Cluster: 3-shard Redis cluster for cache and pub/sub with sentinel for HA
+    • CDN: CloudFront for static assets and call recording playback URLs
+    • Auto-scaling: Kubernetes HPA scales pods based on CPU (>70%) and RabbitMQ queue depth
+    • Multi-region: Active-passive setup — primary region active, DR region warm standby with <5 minute RTO
+
+8.2 Performance SLAs
+Metric	Target	Measurement
+API Response Time (p95)	< 200ms	Non-dialer endpoints
+Lead Page Load	< 1.5 seconds	Including 50 leads with filters
+Call Connect Time	< 2 seconds	From dial initiation to agent bridge
+Concurrent Agents Supported	10,000+	Per deployment cluster
+Calls Per Day (single cluster)	1,000,000+	With predictive dialer
+Real-time Event Latency	< 500ms	Agent status, call events via WebSocket
+Database Query Time (p95)	< 50ms	For indexed queries on calls/leads
+System Uptime SLA	99.9%	Monthly (< 8.7 hours downtime/year)
+
+8.3 Third-Party Integrations
+    • Telephony: Twilio, Exotel, Knowlarity, AWS Connect, Ozonetel, Asterisk (self-hosted)
+    • CRM Sync: Salesforce, HubSpot, Zoho CRM (bidirectional lead sync via REST)
+    • Communication: Twilio SMS, Kaleyra, MSG91 (SMS); SendGrid / AWS SES (Email); WhatsApp Business API
+    • Payment: Razorpay / Stripe for subscription billing
+    • Helpdesk: Freshdesk, Zendesk (ticket creation on call completion)
+    • Analytics: Google Analytics, Mixpanel (product usage), Segment (event tracking)
+    • BI Tools: Metabase, Tableau via read-only PostgreSQL replica or exported datasets
+
+
+9. IMPLEMENTATION ROADMAP
+
+Phase 1 — Foundation (Weeks 1-8)
+    • User auth, tenant management, RBAC
+    • Lead CRUD, CSV import, DNC check
+    • Basic call logging (manual CDR entry)
+    • Click-to-call integration (single telephony provider)
+    • Agent desktop UI with lead detail view
+Phase 2 — Core Dialer (Weeks 9-16)
+    • Preview and Progressive dialer
+    • Disposition system with wrap-up timer
+    • Callback scheduling and notification
+    • Campaign management (create, assign leads, assign agents)
+    • Supervisor real-time dashboard and agent monitor
+Phase 3 — Advanced Features (Weeks 17-24)
+    • Predictive dialer with AMD
+    • Call recording playback, barge-in, whisper coaching
+    • Reporting engine with custom report builder
+    • Workflow automation engine
+    • Multi-channel: SMS, Email, WhatsApp integration
+Phase 4 — Scale & Intelligence (Weeks 25-32)
+    • ML-based lead scoring
+    • A/B script testing framework
+    • Mobile app (React Native)
+    • CRM integrations (Salesforce, HubSpot)
+    • SOC 2 audit preparation and compliance tooling
+
+Telecalling CRM — Complete System Design
+9 Sections | 20+ Tables | 100+ API Endpoints | Full Architecture Blueprint
+9 Sections | 20+ Tables | 100+ API Endpoints | Full Architecture Blueprint  
+TELECALLING CRM
+Complete System Design, Features & Database Schema
+Enterprise Architecture Blueprint
+
+Document Type	System Design & Architecture Specification
+Version	1.0 — Full Design
+Scope	Telecalling CRM — All Modules, Features, Database Schema
+Architecture	Microservices + REST API + Real-time WebSocket
+Database	PostgreSQL (Primary) + Redis (Cache) + MongoDB (Logs)
+
+1. SYSTEM OVERVIEW
+
+A Telecalling CRM (Customer Relationship Management) is a specialized platform built for call centers, inside sales teams, and telemarketing operations. It manages the complete lifecycle of customer interactions — from lead ingestion and auto-dialing to call logging, follow-ups, agent performance tracking, and executive reporting.
+
+1.1 Core Objectives
+    • Centralize all lead and contact data for agent consumption
+    • Automate dialing, scheduling, and follow-up workflows
+    • Capture real-time call outcomes with disposition codes
+    • Provide supervisors and managers with live dashboards and KPIs
+    • Ensure compliance with TRAI, TCPA, and Do-Not-Call regulations
+    • Integrate telephony systems (VoIP, PBX, Cloud Dialers)
+
+1.2 High-Level Architecture
+The system follows a microservices architecture deployed on Kubernetes, with each service independently scalable and fault-tolerant.
+
+Frontend Layer	Backend Services	Data Layer
+React.js Web App
+Mobile App (React Native)
+Supervisor Dashboard	Auth Service (JWT/OAuth2)
+Lead Service
+Call Service + Telephony
+Reporting Service
+Notification Service	PostgreSQL (Primary DB)
+Redis (Cache + Sessions)
+MongoDB (Call Logs)
+S3 / MinIO (Recordings)
+Elasticsearch (Search)
+
+
+2. FEATURES & MODULES
+
+2.1 Lead Management Module
+The core of the CRM — manages the entire lead lifecycle from acquisition to conversion or disqualification.
+    • Lead Ingestion: Bulk CSV/Excel import, API webhook integration, manual entry form
+    • Lead Scoring: Rule-based and ML-based scoring engine (0-100 score) based on demographics, source quality, and engagement history
+    • Lead Assignment: Round-robin, skill-based routing, territory-based, or manual supervisor assignment
+    • Lead Stages: New → Contacted → Interested → Negotiation → Won / Lost / Not Interested
+    • Duplicate Detection: Automatic merging based on phone, email, and name similarity
+    • Lead Recycling: Auto-reassign stale leads after configurable inactivity period
+    • DNC Compliance: Real-time Do-Not-Call registry check on import and before dialing
+
+2.2 Contact & Account Management
+    • Unified Contact Profile: Full 360-degree view — history, notes, documents, call recordings
+    • Account Hierarchy: Associate multiple contacts under a single company/account
+    • Custom Fields: Admin-configurable dynamic fields per lead type or campaign
+    • Tags & Segmentation: Multi-label tagging for targeted campaigns and filtering
+    • Communication Timeline: Chronological log of all calls, emails, SMS, and WhatsApp interactions
+
+2.3 Telephony & Dialer Module
+The heart of a telecalling CRM — integrated with cloud telephony providers (Exotel, Knowlarity, Twilio, AWS Connect, Ozonetel).
+    • Preview Dialer: Agent reviews lead before clicking to call
+    • Progressive Dialer: System auto-dials next lead when agent is free
+    • Predictive Dialer: Algorithm dials multiple leads simultaneously, connects agent only on answer
+    • Power Dialer: One-to-one automated dialing without answer prediction
+    • Click-to-Call: One-click dialing from browser with WebRTC or SIP integration
+    • IVR Integration: Inbound IVR tree routing to agents or queues
+    • Call Conferencing: 3-way merge for warm transfers to seniors or specialists
+    • Call Transfer: Blind and warm transfer between agents
+    • Hold & Mute: Standard telephony controls
+    • Call Recording: Auto-record all calls, stored in S3 with playback in UI
+    • Voicemail Drop: Pre-recorded voicemail drop when call goes unanswered
+
+2.4 Call Logging & Disposition
+    • Disposition Codes: Configurable outcome codes (Interested, Callback, Not Reachable, DNC, Wrong Number, etc.)
+    • Auto Call Log: Duration, timestamp, recording URL, agent ID auto-captured
+    • Wrap-up Timer: Mandatory post-call wrap-up period for notes entry
+    • Call Notes: Rich-text notes with templates, auto-saved during call
+    • Callback Scheduling: Schedule follow-up calls with date/time, auto-populate in agent queue
+
+2.5 Campaign Management
+    • Campaign Creation: Name, goal, product, date range, dialing hours, agent pool assignment
+    • Lead List Mapping: Assign one or more lead lists to a campaign
+    • Dialing Rules: Call attempt limits, retry intervals, time zone restrictions, DND hours
+    • Campaign Pacing: Control calls-per-minute to match staffed agent count
+    • A/B Script Testing: Run two call scripts and compare conversion rates
+    • Campaign Analytics: Real-time and historical metrics per campaign
+
+2.6 Agent Management
+    • Agent Profiles: Name, skills, languages, team, supervisor, extension number
+    • Role-Based Access Control (RBAC): Agent / Team Lead / Supervisor / Manager / Admin
+    • Agent Status: Available, On Call, Wrap-up, Break, Offline — real-time tracking
+    • Skill-Based Routing: Match leads to agents based on product knowledge, language, geography
+    • Target & Quota Setting: Daily/weekly/monthly call and conversion targets per agent
+    • Breaks & Attendance: Clock-in/out, break tracking integrated with status
+
+2.7 Real-time Supervisor Dashboard
+    • Live Agent Monitor: View all agents with status, current call duration, calls made today
+    • Barge-in / Listen: Supervisor can silently listen to any live call
+    • Whisper Coaching: Supervisor speaks to agent without customer hearing
+    • Wall Board: Large-screen TV-friendly view of team KPIs and leaderboard
+    • Queue Monitor: Inbound queue length, wait times, abandoned call rates
+    • Alert Rules: Trigger alerts if agent is in wrap-up too long, talk time too short, etc.
+
+2.8 Reporting & Analytics
+    • Agent Performance Report: Calls made, talk time, conversion rate, AHT, breaks
+    • Campaign Reports: CPL, CPC, conversion funnel, lead stage distribution
+    • Call Quality Reports: Recording review scores, first-call resolution rate
+    • Revenue Reports: Pipeline value, won/lost deals, revenue attributed per agent
+    • Custom Report Builder: Drag-and-drop field selector with filters and grouping
+    • Scheduled Reports: Auto-email daily/weekly reports to managers
+    • Export: CSV, Excel, PDF export of all reports
+
+2.9 Workflow & Automation
+    • Trigger-Action Engine: If [condition] Then [action] — e.g., if lead called 5 times with no answer, mark as DNC
+    • Auto Follow-up SMS/Email: Send template message on specific dispositions
+    • Lead Escalation: Auto-escalate high-value leads to senior agents after N failed attempts
+    • SLA Alerts: Warn agent if callback SLA is about to breach
+    • Drip Campaigns: Multi-step outreach sequences across call, SMS, email
+
+2.10 Communication Channels
+    • Outbound/Inbound Calling: VoIP-based via Twilio, Exotel, AWS Connect
+    • SMS: Send/receive SMS with template library
+    • WhatsApp Business API: Send messages, receive replies in unified inbox
+    • Email: Outbound email with tracking (open/click rates)
+    • Unified Inbox: All channel replies consolidated in one agent view
+
+
+3. DETAILED SYSTEM DESIGN
+
+3.1 Technology Stack
+Layer	Technology	Purpose
+Frontend	React.js + TypeScript	Agent UI, Admin Panel, Dashboards
+Mobile	React Native	Agent Mobile App
+Backend API	Node.js + Express / NestJS	RESTful API Gateway, Microservices
+Real-time	Socket.io + Redis Pub/Sub	Live call events, agent status updates
+Telephony	Twilio / Exotel / Asterisk	VoIP calls, WebRTC, SIP trunking
+Primary DB	PostgreSQL 15+	Transactional data, leads, agents, calls
+Cache	Redis 7	Sessions, rate limiting, real-time states
+Document DB	MongoDB	Call logs, audit trails, flexible event data
+Search	Elasticsearch	Full-text search across leads and contacts
+File Storage	AWS S3 / MinIO	Call recordings, uploaded documents
+Message Queue	RabbitMQ / Apache Kafka	Async tasks, dialer events, notifications
+Deployment	Docker + Kubernetes (EKS/GKE)	Container orchestration, auto-scaling
+Monitoring	Prometheus + Grafana + Sentry	Metrics, alerting, error tracking
+Auth	JWT + OAuth2 + SAML	Authentication, SSO, MFA
+
+3.2 Microservices Architecture
+Each service owns its own database schema (Database per Service pattern) and communicates via REST (synchronous) or Message Queue (asynchronous).
+    • API Gateway: Nginx + Kong — routing, rate limiting, auth token validation, load balancing
+    • Auth Service: JWT issuance, refresh tokens, role management, RBAC policies, SSO/SAML
+    • Lead Service: CRUD for leads, assignment logic, scoring engine, DNC validation
+    • Contact Service: Accounts, contacts, interaction timeline, document management
+    • Call Service: CDR management, dialer orchestration, telephony webhook handling
+    • Campaign Service: Campaign config, lead list linking, dialing schedule management
+    • Agent Service: Agent profiles, status tracking, targets, team hierarchy
+    • Reporting Service: Pre-aggregated metrics, report generation, scheduled delivery
+    • Notification Service: SMS, Email, WhatsApp dispatch via third-party APIs
+    • Workflow Engine: Event-driven automation, trigger evaluation, action execution
+
+3.3 Dialer Architecture
+The Predictive Dialer is the most complex component. It runs as a stateful microservice with the following pipeline:
+    • Step 1 — Lead Queue: Campaign scheduler populates Redis-backed dialing queue sorted by priority score
+    • Step 2 — Agent Pool Monitor: Real-time WebSocket tracks available agent count
+    • Step 3 — Dial Ratio Calculation: Algorithm adjusts dial-to-agent ratio based on average answer rate, call duration, and available agents
+    • Step 4 — Outbound Dial: Telephony API (Twilio/Exotel) fires outbound calls to lead numbers
+    • Step 5 — Answer Detection: AMD (Answering Machine Detection) filters voicemails and auto-responses
+    • Step 6 — Call Bridging: Connected call bridged to first available agent within 2 seconds
+    • Step 7 — CDR Write: Call Detail Record written to PostgreSQL on hangup with all metadata
+
+
+4. DATABASE SCHEMA
+
+The primary database is PostgreSQL. The schema is organized around the core business entities. UUID primary keys are used for global uniqueness across microservices. All tables include created_at, updated_at, and deleted_at (soft delete) timestamps.
+
+4.1 Core Tables
+Table: users
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Unique identifier
+tenant_id	UUID	FK → tenants, NOT NULL	Multi-tenancy: which organization
+email	VARCHAR(255)	UNIQUE, NOT NULL	Login email address
+phone	VARCHAR(20)	NULL	User mobile number
+password_hash	TEXT	NOT NULL	bcrypt hashed password
+first_name	VARCHAR(100)	NOT NULL	Agent first name
+last_name	VARCHAR(100)	NOT NULL	Agent last name
+role	ENUM	NOT NULL	agent | team_lead | supervisor | manager | admin
+extension	VARCHAR(20)	NULL	VoIP extension number
+status	ENUM	DEFAULT 'offline'	available | on_call | wrap_up | break | offline
+team_id	UUID	FK → teams, NULL	Team assignment
+supervisor_id	UUID	FK → users, NULL	Reporting supervisor
+is_active	BOOLEAN	DEFAULT TRUE	Account active flag
+last_login_at	TIMESTAMPTZ	NULL	Last login timestamp
+created_at	TIMESTAMPTZ	DEFAULT NOW()	Record creation time
+updated_at	TIMESTAMPTZ	DEFAULT NOW()	Last update time
+deleted_at	TIMESTAMPTZ	NULL	Soft delete timestamp
+
+Table: tenants
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Tenant unique ID
+name	VARCHAR(255)	NOT NULL	Organization name
+subdomain	VARCHAR(100)	UNIQUE, NOT NULL	CRM subdomain slug
+plan	ENUM	NOT NULL	starter | growth | enterprise
+max_agents	INTEGER	NOT NULL	Licensed agent seats
+telephony_provider	VARCHAR(50)	NULL	twilio | exotel | knowlarity
+telephony_api_key	TEXT	ENCRYPTED	Encrypted API credentials
+created_at	TIMESTAMPTZ	DEFAULT NOW()	Tenant registration date
+
+Table: teams
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Team unique ID
+tenant_id	UUID	FK → tenants, NOT NULL	Owning organization
+name	VARCHAR(100)	NOT NULL	Team name
+supervisor_id	UUID	FK → users, NULL	Team supervisor
+created_at	TIMESTAMPTZ	DEFAULT NOW()	Creation timestamp
+
+4.2 Lead & Contact Tables
+Table: leads
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Lead unique identifier
+tenant_id	UUID	FK → tenants, NOT NULL	Owning tenant
+first_name	VARCHAR(100)	NOT NULL	Lead first name
+last_name	VARCHAR(100)	NULL	Lead last name
+phone_primary	VARCHAR(20)	NOT NULL	Primary contact number
+phone_secondary	VARCHAR(20)	NULL	Alternate number
+email	VARCHAR(255)	NULL	Email address
+company	VARCHAR(255)	NULL	Company/organization
+source	VARCHAR(100)	NULL	web | referral | csv_import | api | facebook_ad
+status	ENUM	DEFAULT 'new'	new | contacted | interested | negotiation | won | lost | dnc
+score	SMALLINT	DEFAULT 0	Lead quality score 0-100
+assigned_to	UUID	FK → users, NULL	Assigned agent
+campaign_id	UUID	FK → campaigns, NULL	Source campaign
+is_dnc	BOOLEAN	DEFAULT FALSE	On Do-Not-Call list
+dnc_registered_at	TIMESTAMPTZ	NULL	When added to DNC
+last_contacted_at	TIMESTAMPTZ	NULL	Last call/contact time
+next_followup_at	TIMESTAMPTZ	NULL	Scheduled callback time
+custom_fields	JSONB	DEFAULT '{}'	Tenant-configurable extra fields
+tags	TEXT[]	DEFAULT '{}'	Array of label strings
+city	VARCHAR(100)	NULL	Lead city
+state	VARCHAR(100)	NULL	Lead state/province
+country	VARCHAR(10)	DEFAULT 'IN'	ISO 2-letter country code
+created_at	TIMESTAMPTZ	DEFAULT NOW()	Lead creation time
+updated_at	TIMESTAMPTZ	DEFAULT NOW()	Last update time
+deleted_at	TIMESTAMPTZ	NULL	Soft delete
+
+Table: accounts
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Account identifier
+tenant_id	UUID	FK → tenants, NOT NULL	Owning tenant
+name	VARCHAR(255)	NOT NULL	Company/account name
+industry	VARCHAR(100)	NULL	Industry vertical
+website	VARCHAR(255)	NULL	Company website URL
+annual_revenue	NUMERIC(18,2)	NULL	Estimated annual revenue
+employee_count	INTEGER	NULL	Headcount
+owner_id	UUID	FK → users, NULL	Account owner (agent)
+created_at	TIMESTAMPTZ	DEFAULT NOW()	Creation timestamp
+
+
+4.3 Call & Telephony Tables
+Table: calls
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Unique call record ID
+tenant_id	UUID	FK → tenants, NOT NULL	Owning tenant
+lead_id	UUID	FK → leads, NOT NULL	Lead who was called
+agent_id	UUID	FK → users, NOT NULL	Agent who made the call
+campaign_id	UUID	FK → campaigns, NULL	Campaign context
+call_direction	ENUM	NOT NULL	inbound | outbound
+call_type	ENUM	NOT NULL	preview | progressive | predictive | manual
+phone_dialed	VARCHAR(20)	NOT NULL	Number that was dialed
+telephony_call_sid	VARCHAR(100)	UNIQUE, NULL	Provider call SID (Twilio etc)
+status	ENUM	NOT NULL	initiated | ringing | in_progress | completed | failed | no_answer | busy
+disposition_id	UUID	FK → dispositions, NULL	Call outcome code
+started_at	TIMESTAMPTZ	NULL	Call connect time
+ended_at	TIMESTAMPTZ	NULL	Call end time
+duration_seconds	INTEGER	DEFAULT 0	Total call duration
+talk_time_seconds	INTEGER	DEFAULT 0	Active talk time
+hold_time_seconds	INTEGER	DEFAULT 0	Time on hold
+recording_url	TEXT	NULL	S3 URL of call recording
+notes	TEXT	NULL	Agent call notes
+is_amd	BOOLEAN	DEFAULT FALSE	True if answering machine detected
+created_at	TIMESTAMPTZ	DEFAULT NOW()	CDR creation time
+
+Table: dispositions
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Disposition unique ID
+tenant_id	UUID	FK → tenants, NOT NULL	Tenant scope
+name	VARCHAR(100)	NOT NULL	Display name (e.g. 'Interested')
+code	VARCHAR(50)	NOT NULL	System code (e.g. 'INTERESTED')
+category	ENUM	NOT NULL	positive | negative | neutral | callback | dnc
+is_callback	BOOLEAN	DEFAULT FALSE	Requires follow-up scheduling
+color_hex	CHAR(7)	DEFAULT '#888888'	UI badge color
+is_active	BOOLEAN	DEFAULT TRUE	Available for agents
+sort_order	SMALLINT	DEFAULT 0	Display order in dropdown
+
+Table: callbacks
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Callback record ID
+lead_id	UUID	FK → leads, NOT NULL	Lead to call back
+agent_id	UUID	FK → users, NOT NULL	Assigned agent
+call_id	UUID	FK → calls, NULL	Original call that triggered it
+scheduled_at	TIMESTAMPTZ	NOT NULL	Callback scheduled time
+notes	TEXT	NULL	Reason / instructions
+status	ENUM	DEFAULT 'pending'	pending | completed | missed | cancelled
+completed_at	TIMESTAMPTZ	NULL	Actual completion time
+created_at	TIMESTAMPTZ	DEFAULT NOW()	Creation timestamp
+
+4.4 Campaign Tables
+Table: campaigns
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Campaign unique ID
+tenant_id	UUID	FK → tenants, NOT NULL	Owning tenant
+name	VARCHAR(255)	NOT NULL	Campaign display name
+description	TEXT	NULL	Campaign description/goal
+type	ENUM	NOT NULL	outbound | inbound | blended
+dialer_mode	ENUM	NOT NULL	preview | progressive | predictive | power
+status	ENUM	DEFAULT 'draft'	draft | active | paused | completed | archived
+start_date	DATE	NOT NULL	Campaign start date
+end_date	DATE	NULL	Campaign end date
+calling_start_time	TIME	DEFAULT '09:00'	Daily calling window start
+calling_end_time	TIME	DEFAULT '20:00'	Daily calling window end
+timezone	VARCHAR(50)	DEFAULT 'Asia/Kolkata'	Campaign timezone
+max_attempts_per_lead	SMALLINT	DEFAULT 5	Max call attempts before DNC
+retry_interval_hours	SMALLINT	DEFAULT 4	Hours between retry attempts
+script_id	UUID	FK → scripts, NULL	Linked call script
+product_id	UUID	FK → products, NULL	Product being promoted
+created_by	UUID	FK → users, NOT NULL	Creator user ID
+created_at	TIMESTAMPTZ	DEFAULT NOW()	Creation timestamp
+updated_at	TIMESTAMPTZ	DEFAULT NOW()	Last update time
+
+Table: campaign_agents
+Column Name	Data Type	Constraints	Description
+campaign_id	UUID	FK → campaigns, PK	Campaign reference
+agent_id	UUID	FK → users, PK	Agent reference
+assigned_at	TIMESTAMPTZ	DEFAULT NOW()	Assignment date
+daily_target	INTEGER	NULL	Per-agent daily call target
+
+Table: campaign_lead_lists
+Column Name	Data Type	Constraints	Description
+campaign_id	UUID	FK → campaigns, PK	Campaign reference
+lead_list_id	UUID	FK → lead_lists, PK	Lead list reference
+priority	SMALLINT	DEFAULT 1	Dialing priority (higher = first)
+added_at	TIMESTAMPTZ	DEFAULT NOW()	When list was linked
+
+Table: lead_lists
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Lead list ID
+tenant_id	UUID	FK → tenants, NOT NULL	Owning tenant
+name	VARCHAR(255)	NOT NULL	List name
+total_leads	INTEGER	DEFAULT 0	Cached lead count
+imported_by	UUID	FK → users, NOT NULL	Who uploaded this list
+source_file	TEXT	NULL	S3 URL of original import file
+created_at	TIMESTAMPTZ	DEFAULT NOW()	Import timestamp
+
+
+4.5 Agent Performance & Reporting Tables
+Table: agent_daily_stats
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Stat record ID
+agent_id	UUID	FK → users, NOT NULL	Agent reference
+tenant_id	UUID	FK → tenants, NOT NULL	Tenant reference
+stat_date	DATE	NOT NULL	Date of the stats
+calls_made	INTEGER	DEFAULT 0	Total outbound calls
+calls_answered	INTEGER	DEFAULT 0	Calls where lead answered
+calls_converted	INTEGER	DEFAULT 0	Calls with positive disposition
+total_talk_time	INTEGER	DEFAULT 0	Total talk seconds
+avg_handle_time	NUMERIC(8,2)	DEFAULT 0	Average call handle time (sec)
+total_break_time	INTEGER	DEFAULT 0	Total break seconds
+login_time	TIMESTAMPTZ	NULL	First login of the day
+logout_time	TIMESTAMPTZ	NULL	Last logout of the day
+callbacks_scheduled	INTEGER	DEFAULT 0	Follow-ups scheduled
+callbacks_completed	INTEGER	DEFAULT 0	Follow-ups completed
+unique_constraint	UNIQUE	(agent_id, stat_date)	One record per agent per day
+
+Table: agent_status_logs
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Status log ID
+agent_id	UUID	FK → users, NOT NULL	Agent reference
+status	ENUM	NOT NULL	available | on_call | wrap_up | break | offline
+reason	VARCHAR(100)	NULL	Break reason or note
+started_at	TIMESTAMPTZ	NOT NULL	Status start time
+ended_at	TIMESTAMPTZ	NULL	Status end time (NULL if current)
+duration_seconds	INTEGER	NULL	Computed on end (via trigger)
+
+4.6 Supporting Tables
+Table: scripts
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Script ID
+tenant_id	UUID	FK → tenants, NOT NULL	Owning tenant
+name	VARCHAR(255)	NOT NULL	Script name
+content	TEXT	NOT NULL	Rich-text HTML script content
+version	SMALLINT	DEFAULT 1	Version number
+created_by	UUID	FK → users, NOT NULL	Author
+created_at	TIMESTAMPTZ	DEFAULT NOW()	Creation time
+
+Table: audit_logs
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Audit record ID
+tenant_id	UUID	FK → tenants, NOT NULL	Tenant scope
+user_id	UUID	FK → users, NULL	Who performed the action
+entity_type	VARCHAR(50)	NOT NULL	lead | call | campaign | user
+entity_id	UUID	NOT NULL	ID of changed record
+action	VARCHAR(50)	NOT NULL	create | update | delete | status_change
+old_values	JSONB	NULL	Before-state snapshot
+new_values	JSONB	NULL	After-state snapshot
+ip_address	INET	NULL	Client IP address
+created_at	TIMESTAMPTZ	DEFAULT NOW()	Event timestamp
+
+Table: notifications
+Column Name	Data Type	Constraints	Description
+id	UUID	PK, NOT NULL	Notification ID
+tenant_id	UUID	FK → tenants, NOT NULL	Tenant scope
+recipient_id	UUID	FK → users, NOT NULL	Target user
+type	VARCHAR(50)	NOT NULL	callback_due | lead_assigned | sla_breach | report_ready
+title	VARCHAR(255)	NOT NULL	Notification headline
+body	TEXT	NULL	Notification details
+entity_type	VARCHAR(50)	NULL	Related entity type
+entity_id	UUID	NULL	Related entity ID
+is_read	BOOLEAN	DEFAULT FALSE	Read status
+read_at	TIMESTAMPTZ	NULL	When user read it
+created_at	TIMESTAMPTZ	DEFAULT NOW()	Notification creation time
+
+
+5. DATABASE INDEXES & OPTIMIZATION
+
+5.1 Key Indexes
+Critical indexes for query performance in a high-volume telecalling environment:
+
+Index	Table	Purpose
+idx_leads_tenant_assigned	leads	Filter leads by tenant + agent (agent's call queue)
+idx_leads_status_score	leads	Sort leads by score for predictive dialing priority
+idx_leads_phone_primary	leads	Fast DNC check and duplicate detection
+idx_leads_next_followup	leads	Scheduler queries for due callbacks
+idx_calls_agent_date	calls	Agent daily stats aggregation
+idx_calls_lead_id	calls	Load all calls for a lead's timeline
+idx_calls_campaign_date	calls	Campaign performance analytics
+idx_agent_status_logs_agent	agent_status_logs	Agent shift reports
+idx_callbacks_scheduled_at	callbacks	Alert daemon for upcoming callbacks
+idx_audit_logs_entity	audit_logs	Entity-level audit trail lookup
+
+5.2 Partitioning Strategy
+    • calls table: Range partition by created_at (monthly partitions) — queries for recent calls avoid full table scans
+    • agent_status_logs: Range partition by started_at (monthly) — historical data auto-archived
+    • audit_logs: Range partition by created_at (monthly) with pg_partman for automated management
+    • agent_daily_stats: Already date-scoped, add BRIN index on stat_date for linear scan optimization
+
+
+6. SECURITY & COMPLIANCE
+
+6.1 Security Design
+    • Multi-Tenancy: Row-Level Security (RLS) enforced in PostgreSQL — tenant_id on every query
+    • Authentication: JWT (15-min access token) + refresh token (7-day, rotated on use)
+    • MFA: TOTP-based two-factor authentication for supervisor and admin roles
+    • Password Policy: bcrypt (cost 12), minimum length 10, complexity rules
+    • API Rate Limiting: Per-IP and per-agent via Kong API Gateway
+    • Encryption at Rest: Database-level encryption (AWS RDS AES-256), S3 SSE for recordings
+    • Encryption in Transit: TLS 1.3 for all API communication, SRTP for VoIP
+    • Secret Management: AWS Secrets Manager / HashiCorp Vault for API keys
+    • IP Whitelisting: Admin panel access restricted to office IP ranges
+
+6.2 Compliance Features
+    • TRAI Compliance (India): DNC registry integration, mandatory opt-out handling, calling hours enforcement (9am-9pm)
+    • TCPA Compliance (US): Written consent tracking, time-zone-aware calling restrictions, opt-out logging
+    • GDPR: Data subject access request (DSAR) workflow, right to erasure via soft delete and anonymization
+    • Call Recording Consent: Auto-play consent message at start of call with log of consent given
+    • Data Retention Policy: Configurable auto-purge of recordings after N months, audit log archival
+    • SOC 2 Readiness: Comprehensive audit logging, access reviews, penetration testing schedule
+
+
+7. API DESIGN
+
+The CRM exposes a RESTful API following OpenAPI 3.0 specification. All endpoints require Bearer JWT authentication and are scoped to the authenticated tenant via middleware.
+
+7.1 Core API Endpoints
+Method	Endpoint	Description
+POST	/api/auth/login	Authenticate user, return JWT + refresh token
+POST	/api/auth/refresh	Rotate refresh token, issue new access token
+GET	/api/leads	Paginated lead list with filters & sort
+POST	/api/leads	Create single lead
+GET	/api/leads/:id	Get lead detail with timeline
+PATCH	/api/leads/:id	Partial update lead fields
+POST	/api/leads/import	Bulk import via CSV/Excel file upload
+GET	/api/leads/:id/calls	All call history for a lead
+GET	/api/calls	Call log with filters (date, agent, disposition)
+POST	/api/calls/:id/disposition	Set disposition + notes post-call
+GET	/api/campaigns	List campaigns with stats
+POST	/api/campaigns	Create new campaign
+PATCH	/api/campaigns/:id/status	Activate, pause, or archive campaign
+GET	/api/campaigns/:id/stats	Live campaign performance metrics
+GET	/api/agents	List agents with current status
+GET	/api/agents/:id/stats	Agent performance stats for date range
+POST	/api/callbacks	Schedule a callback
+GET	/api/callbacks/due	Get callbacks due in next 30 minutes
+GET	/api/reports/agent-performance	Agent performance report
+GET	/api/reports/campaign	Campaign analytics report
+POST	/api/dialer/next-lead	Pop next lead from dialing queue
+POST	/api/dialer/start-call	Initiate outbound call via telephony API
+POST	/api/telephony/webhook	Receive telephony provider call events
+
+
+8. SCALABILITY & DEPLOYMENT
+
+8.1 Scalability Design
+    • Horizontal Scaling: All services stateless — scale by adding Pod replicas in Kubernetes HPA
+    • Database Read Replicas: PostgreSQL read replicas for reporting queries; write to primary only
+    • Connection Pooling: PgBouncer pool for PostgreSQL (max 10k connections mapped to 200 DB connections)
+    • Redis Cluster: 3-shard Redis cluster for cache and pub/sub with sentinel for HA
+    • CDN: CloudFront for static assets and call recording playback URLs
+    • Auto-scaling: Kubernetes HPA scales pods based on CPU (>70%) and RabbitMQ queue depth
+    • Multi-region: Active-passive setup — primary region active, DR region warm standby with <5 minute RTO
+
+8.2 Performance SLAs
+Metric	Target	Measurement
+API Response Time (p95)	< 200ms	Non-dialer endpoints
+Lead Page Load	< 1.5 seconds	Including 50 leads with filters
+Call Connect Time	< 2 seconds	From dial initiation to agent bridge
+Concurrent Agents Supported	10,000+	Per deployment cluster
+Calls Per Day (single cluster)	1,000,000+	With predictive dialer
+Real-time Event Latency	< 500ms	Agent status, call events via WebSocket
+Database Query Time (p95)	< 50ms	For indexed queries on calls/leads
+System Uptime SLA	99.9%	Monthly (< 8.7 hours downtime/year)
+
+8.3 Third-Party Integrations
+    • Telephony: Twilio, Exotel, Knowlarity, AWS Connect, Ozonetel, Asterisk (self-hosted)
+    • CRM Sync: Salesforce, HubSpot, Zoho CRM (bidirectional lead sync via REST)
+    • Communication: Twilio SMS, Kaleyra, MSG91 (SMS); SendGrid / AWS SES (Email); WhatsApp Business API
+    • Payment: Razorpay / Stripe for subscription billing
+    • Helpdesk: Freshdesk, Zendesk (ticket creation on call completion)
+    • Analytics: Google Analytics, Mixpanel (product usage), Segment (event tracking)
+    • BI Tools: Metabase, Tableau via read-only PostgreSQL replica or exported datasets
+
+
+9. IMPLEMENTATION ROADMAP
+
+Phase 1 — Foundation (Weeks 1-8)
+    • User auth, tenant management, RBAC
+    • Lead CRUD, CSV import, DNC check
+    • Basic call logging (manual CDR entry)
+    • Click-to-call integration (single telephony provider)
+    • Agent desktop UI with lead detail view
+Phase 2 — Core Dialer (Weeks 9-16)
+    • Preview and Progressive dialer
+    • Disposition system with wrap-up timer
+    • Callback scheduling and notification
+    • Campaign management (create, assign leads, assign agents)
+    • Supervisor real-time dashboard and agent monitor
+Phase 3 — Advanced Features (Weeks 17-24)
+    • Predictive dialer with AMD
+    • Call recording playback, barge-in, whisper coaching
+    • Reporting engine with custom report builder
+    • Workflow automation engine
+    • Multi-channel: SMS, Email, WhatsApp integration
+Phase 4 — Scale & Intelligence (Weeks 25-32)
+    • ML-based lead scoring
+    • A/B script testing framework
+    • Mobile app (React Native)
+    • CRM integrations (Salesforce, HubSpot)
+    • SOC 2 audit preparation and compliance tooling
+
+Telecalling CRM — Complete System Design
+9 Sections | 20+ Tables | 100+ API Endpoints | Full Architecture Blueprint
+9 Sections | 20+ Tables | 100+ API Endpoints | Full Architecture Blueprint   1. Updated Core Objectives (2026 Reality)
+
+Maximize agent talk time → 300–400% improvement over manual dialing via AI-optimized dialers
+Ensure 100% audit-ready compliance — auto DNC scrubbing, consent logs, call-time restrictions, spam-score monitoring
+AI everywhere — real-time assist, post-call summaries, sentiment, lead scoring, next-best-action
+Scale from 10 → 1000+ agents with zero-downtime cloud-native + microservices
+Reduce agent after-call work (ACW) by 70–90% via auto-logging + generative AI notes
+Support hybrid outbound (voice + WhatsApp/SMS/email fallback)
+
+2. Final Feature List — Full & Advanced (Phased)
+Phase 1 – Core MVP (Production Essential)
+
+Multi-tenant user management + RBAC + team hierarchy
+Lead/contact/account import (CSV/Excel/API) + deduplication + enrichment (via external APIs)
+Progressive / Power / Predictive dialer (AI pacing algorithm)
+Click-to-call + WebRTC softphone + local presence / number rotation
+Auto call logging + disposition + sub-disposition + smart remarks (AI-suggested)
+Call recording + storage + playback + redaction (PII masking)
+Follow-up scheduler + auto-reminders (WhatsApp/SMS/push)
+DNC / Consent / Suppression list (global + campaign-specific)
+Real-time agent dashboard + wallboard
+Basic reports (agent performance, campaign ROI, disposition funnel)
+
+Phase 2 – Advanced AI & Productivity (2026 Differentiators)
+
+AI Agent Assist — real-time transcription + sentiment + next-best-action prompts
+Generative AI post-call — auto summary, notes, opportunity detection, objection tagging
+Predictive lead scoring + dynamic priority queuing
+Conversation intelligence — keyword spotting, compliance flags, coaching scores
+Omnichannel fallback (voice fail → WhatsApp/SMS)
+Voicemail drop + ringless voicemail (where compliant)
+Compliance engine — auto-scrub against national DNC, call-time blackouts, consent expiry, spam-risk scoring (via carrier APIs)
+Barge / whisper / silent monitor + AI quality scoring
+Workforce management lite (scheduling, adherence)
+
+Phase 3 – Enterprise / Agency Scale
+
+Multi-campaign + multi-brand isolation
+API-first integrations (Salesforce, Zoho, HubSpot, custom ERP)
+Custom objects / fields / workflows (low-code)
+Audio + speech analytics (speaker diarization, emotion)
+Supervisor real-time intervention + gamification
+Export / BI connectors (Looker, Power BI)
+
+3. Final Architecture (Cloud-Native + Microservices)
+text[Agents / Supervisors – React + WebSocket App] 
+   ↕ (HTTPS + WSS)
+[API Gateway + Auth (Kong / AWS API GW / Auth0)] 
+   ↕
+Microservices (Kubernetes / ECS):
+├── Auth Service
+├── User & RBAC Service
+├── Contact / Lead Service
+├── Campaign Service
+├── Dialer Orchestrator (core brain)
+│   ├── Predictive Engine (ML pacing + ML models)
+│   └── Compliance Filter
+├── Telephony Service (Twilio / Exotel / Vonage / custom Asterisk)
+├── Recording & Storage Service → S3 / GCS + encryption
+├── AI Service (transcription + LLM assist – Whisper + GPT-4o / Llama / custom)
+├── Analytics & Reporting Service (ClickHouse / TimescaleDB + Superset)
+├── Notification Service (WhatsApp / SMS / Email – Twilio / Gupshup)
+└── Queue / Event Bus (Kafka / RabbitMQ / SQS)
+   ↕
+Databases & Cache:
+- Primary OLTP → PostgreSQL (Timescale extension for time-series)
+- Cache / Sessions / Counters → Redis Cluster
+- Analytics (high volume) → ClickHouse or BigQuery
+- Search → Elasticsearch / OpenSearch (for contact fuzzy search)
+- ML Models → Sagemaker / Vertex AI / self-hosted
+
+Dialer logic — separate microservice polling Redis queues for ready agents + compliant leads
+Event-driven — call end → trigger AI summary → update contact status → push notification
+Security — mTLS between services, data encryption at rest/transit, audit logs
+
+4. Advanced Database Schema (PostgreSQL – 2026 Ready)
+SQL-- Users / Agents (with AI coaching score)
+CREATE TABLE users (
+    id                  BIGSERIAL PRIMARY KEY,
+    username            VARCHAR(50) UNIQUE,
+    email               VARCHAR(120) UNIQUE NOT NULL,
+    full_name           VARCHAR(100),
+    role                VARCHAR(30) NOT NULL,          -- admin, manager, agent, qa, viewer
+    team_id             BIGINT,
+    is_active           BOOLEAN DEFAULT TRUE,
+    ai_coaching_score   DECIMAL(5,2),                   -- from conversation intel
+    last_login          TIMESTAMPTZ,
+    created_at          TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Teams / Hierarchies
+CREATE TABLE teams (
+    id          BIGSERIAL PRIMARY KEY,
+    name        VARCHAR(100),
+    manager_id  BIGINT REFERENCES users(id)
+);
+
+-- Accounts (B2B companies)
+CREATE TABLE accounts (
+    id              BIGSERIAL PRIMARY KEY,
+    name            VARCHAR(150),
+    industry        VARCHAR(100),
+    website         VARCHAR(255),
+    location_json   JSONB,                              -- city, state, country, pin
+    custom_fields   JSONB,
+    created_at      TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Contacts / Leads – Core entity (heavily indexed)
+CREATE TABLE contacts (
+    id                  BIGSERIAL PRIMARY KEY,
+    first_name          VARCHAR(100),
+    last_name           VARCHAR(100),
+    phone_e164          VARCHAR(20) NOT NULL,           -- standardized + indexed
+    alt_phones          VARCHAR(20)[],
+    email               VARCHAR(120),
+    account_id          BIGINT REFERENCES accounts(id),
+    source              VARCHAR(50),
+    status              VARCHAR(30) DEFAULT 'fresh',     -- fresh, contacted, qualified, sold, lost, dnc
+    lead_score          INTEGER DEFAULT 0,               -- AI-updated
+    priority_score      DECIMAL(4,2),                    -- dynamic for predictive queuing
+    assigned_agent_id   BIGINT REFERENCES users(id),
+    campaign_id         BIGINT,
+    tags                TEXT[],
+    custom_fields       JSONB,
+    last_contacted_at   TIMESTAMPTZ,
+    next_followup_at    TIMESTAMPTZ,
+    consent_status      VARCHAR(20),                    -- explicit, implied, expired
+    consent_expiry      TIMESTAMPTZ,
+    dnc_blocked         BOOLEAN DEFAULT FALSE,
+    ai_sentiment_last   VARCHAR(20),                    -- positive/neutral/negative
+    created_at          TIMESTAMPTZ DEFAULT NOW(),
+    updated_at          TIMESTAMPTZ DEFAULT NOW(),
+    CONSTRAINT uniq_phone_campaign UNIQUE (phone_e164, campaign_id)
+);
+
+-- Campaigns
+CREATE TABLE campaigns (
+    id              BIGSERIAL PRIMARY KEY,
+    name            VARCHAR(150),
+    type            VARCHAR(20),                        -- sales, collection, survey, appointment
+    status          VARCHAR(20) DEFAULT 'active',
+    dialer_mode     VARCHAR(20),                        -- predictive, power, progressive, manual
+    daily_call_limit INTEGER,
+    created_by      BIGINT REFERENCES users(id),
+    created_at      TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Call Logs (partition by date for scale – grows fastest)
+CREATE TABLE call_logs (
+    id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    contact_id          BIGINT REFERENCES contacts(id),
+    agent_id            BIGINT REFERENCES users(id),
+    campaign_id         BIGINT REFERENCES campaigns(id),
+    direction           VARCHAR(10),
+    started_at          TIMESTAMPTZ,
+    ended_at            TIMESTAMPTZ,
+    duration_sec        INTEGER,
+    talk_sec            INTEGER,
+    status              VARCHAR(30),                    -- answered, no-answer, busy, failed, vm
+    disposition         VARCHAR(50),
+    sub_disposition     VARCHAR(100),
+    ai_summary          TEXT,                           -- generative AI notes
+    ai_sentiment        VARCHAR(20),
+    ai_key_objections   TEXT[],                         -- array from NLP
+    recording_url       VARCHAR(500),
+    call_sid            VARCHAR(100),
+    compliance_flags    TEXT[],                         -- e.g. {dnc_violation, time_restriction}
+    created_at          TIMESTAMPTZ DEFAULT NOW()
+) PARTITION BY RANGE (created_at);
+
+-- Follow-ups / Tasks
+CREATE TABLE tasks (
+    id              BIGSERIAL PRIMARY KEY,
+    contact_id      BIGINT REFERENCES contacts(id),
+    agent_id        BIGINT REFERENCES users(id),
+    due_at          TIMESTAMPTZ NOT NULL,
+    type            VARCHAR(30),                        -- followup, callback, email, whatsapp
+    title           VARCHAR(200),
+    status          VARCHAR(20) DEFAULT 'pending',
+    created_at      TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Disposition Master + Rules
+CREATE TABLE dispositions (
+    id                  BIGSERIAL PRIMARY KEY,
+    code                VARCHAR(50) UNIQUE,
+    name                VARCHAR(100),
+    is_sale             BOOLEAN,
+    requires_followup   BOOLEAN,
+    ai_suggest_priority INTEGER
+);
+
+-- Global + Campaign DNC / Suppression
+CREATE TABLE suppressions (
+    phone_e164      VARCHAR(20) PRIMARY KEY,
+    type            VARCHAR(20),                        -- dnc, consent_expired, complaint, manual
+    reason          TEXT,
+    until           TIMESTAMPTZ,
+    added_at        TIMESTAMPTZ DEFAULT NOW(),
+    added_by        BIGINT REFERENCES users(id)
+);
+
+-- AI Models / Config (for versioning)
+CREATE TABLE ai_configs (
+    id              BIGSERIAL PRIMARY KEY,
+    model_type      VARCHAR(50),                        -- transcription, sentiment, summary
+    provider        VARCHAR(50),                        -- openai, groq, huggingface
+    version         VARCHAR(20),
+    active          BOOLEAN DEFAULT TRUE
+);
+Key Indexes (must-have for 10k+ calls/day)
+SQLCREATE INDEX idx_contacts_phone_campaign ON contacts(phone_e164, campaign_id);
+CREATE INDEX idx_contacts_status_score ON contacts(status, lead_score DESC);
+CREATE INDEX idx_contacts_next_followup ON contacts(next_followup_at) WHERE next_followup_at IS NOT NULL;
+CREATE INDEX idx_call_logs_agent_started ON call_logs(agent_id, started_at DESC);
+CREATE INDEX idx_call_logs_contact ON call_logs(contact_id);
+CREATE INDEX idx_tasks_due_agent ON tasks(due_at, agent_id) WHERE status = 'pending';         
+FeaturePostgreSQLMongoDBData ModelRelational + JSONB (Hybrid)Document (JSON-like BSON)ConsistencyStrong ACID (Reliable)Tunable (Usually Eventual)JoinsExcellent (Native)Limited (Requires $lookup)ScalingBest at Scaling Up (Vertical)Best at Scaling Out (Horizontal)
+
+
+
+
+
+
+
+

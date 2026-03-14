@@ -1,0 +1,688 @@
+// ============================================================================
+// Project Alpha — Full Enterprise CRM + Hybrid JSONB Spreadsheet Schema
+// PostgreSQL 15+ | Prisma ORM | 20+ Models
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum Role {
+  ADMIN
+  MANAGER
+  SUPERVISOR
+  TEAM_LEAD
+  AGENT
+  QA
+  VIEWER
+}
+
+enum AgentStatus {
+  AVAILABLE
+  ON_CALL
+  WRAP_UP
+  BREAK
+  OFFLINE
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  FOLLOW_UP
+  INTERESTED
+  NEGOTIATION
+  CONVERTED
+  LOST
+  DNC
+}
+
+enum CallDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum CallType {
+  PREVIEW
+  PROGRESSIVE
+  PREDICTIVE
+  POWER
+  MANUAL
+}
+
+enum CallStatus {
+  INITIATED
+  RINGING
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+  NO_ANSWER
+  BUSY
+}
+
+enum FollowupStatus {
+  PENDING
+  COMPLETED
+  MISSED
+  CANCELLED
+}
+
+enum CampaignStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  COMPLETED
+  ARCHIVED
+}
+
+enum CampaignType {
+  OUTBOUND
+  INBOUND
+  BLENDED
+}
+
+enum DispositionCategory {
+  POSITIVE
+  NEGATIVE
+  NEUTRAL
+  CALLBACK
+  DNC
+}
+
+enum TenantPlan {
+  STARTER
+  GROWTH
+  ENTERPRISE
+}
+
+enum ColumnType {
+  TEXT
+  NUMBER
+  DATE
+  BOOLEAN
+  SELECT
+  MULTISELECT
+  FORMULA
+  RELATION
+  ATTACHMENT
+  USER
+}
+
+// ============================================================================
+// CORE: TENANTS, USERS, TEAMS
+// ============================================================================
+
+model Tenant {
+  id                String     @id @default(uuid())
+  name              String
+  subdomain         String     @unique
+  plan              TenantPlan @default(STARTER)
+  maxAgents         Int        @default(10)
+  telephonyProvider String?
+  telephonyApiKey   String?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  users      User[]
+  teams      Team[]
+  leads      Lead[]
+  campaigns  Campaign[]
+  calls      Call[]
+  scripts    Script[]
+  auditLogs  AuditLog[]
+  notifications Notification[]
+  dispositions  Disposition[]
+  leadLists     LeadList[]
+  suppressions  Suppression[]
+  workbooks     Workbook[]
+
+  @@map("tenants")
+}
+
+model User {
+  id            String      @id @default(uuid())
+  tenantId      String
+  tenant        Tenant      @relation(fields: [tenantId], references: [id])
+  email         String      @unique
+  phone         String?
+  passwordHash  String
+  firstName     String
+  lastName      String
+  role          Role        @default(AGENT)
+  extension     String?     // VoIP extension
+  sipUsername   String?     @unique
+  sipPassword  String?
+  agentStatus   AgentStatus @default(OFFLINE)
+  teamId        String?
+  team          Team?       @relation("TeamMembers", fields: [teamId], references: [id])
+  supervisorId  String?
+  supervisor    User?       @relation("SupervisorAgent", fields: [supervisorId], references: [id])
+  subordinates  User[]      @relation("SupervisorAgent")
+  isActive      Boolean     @default(true)
+  aiCoachingScore Float?
+  mfaEnabled    Boolean     @default(false)
+  mfaSecret     String?
+  lastLoginAt   DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  deletedAt     DateTime?
+
+  managedTeams      Team[]        @relation("TeamManager")
+  assignedLeads     Lead[]        @relation("AssignedTo")
+  calls             Call[]        @relation("AgentCalls")
+  followups         Followup[]
+  notes             Note[]
+  activities        Activity[]
+  tasks             Task[]        @relation("TaskAssignee")
+  callbacks         Callback[]    @relation("CallbackAgent")
+  campaignAgents    CampaignAgent[]
+  statusLogs        AgentStatusLog[]
+  dailyStats        AgentDailyStat[]
+  createdScripts    Script[]      @relation("ScriptAuthor")
+  auditLogs         AuditLog[]
+  notifications     Notification[]
+  importedLists     LeadList[]    @relation("ListImporter")
+  addedSuppressions Suppression[] @relation("SuppressionAdder")
+  createdCampaigns  Campaign[]    @relation("CampaignCreator")
+
+  @@index([tenantId, role])
+  @@map("users")
+}
+
+model Team {
+  id           String   @id @default(uuid())
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id])
+  name         String
+  supervisorId String
+  supervisor   User     @relation("TeamManager", fields: [supervisorId], references: [id])
+  members      User[]   @relation("TeamMembers")
+  createdAt    DateTime @default(now())
+
+  @@map("teams")
+}
+
+// ============================================================================
+// LEADS & CONTACTS
+// ============================================================================
+
+model Lead {
+  id              String     @id @default(uuid())
+  tenantId        String
+  tenant          Tenant     @relation(fields: [tenantId], references: [id])
+  firstName       String
+  lastName        String?
+  // Legacy compat: "name" + "phone" fields for existing frontend
+  name            String?
+  phone           String
+  phoneSecondary  String?
+  email           String?
+  company         String?
+  source          String?
+  status          LeadStatus @default(NEW)
+  score           Int        @default(0)
+  priority        Int        @default(1)
+  assignedTo      String?
+  agent           User?      @relation("AssignedTo", fields: [assignedTo], references: [id])
+  campaignId      String?
+  campaign        Campaign?  @relation(fields: [campaignId], references: [id])
+  isDnc           Boolean    @default(false)
+  dncRegisteredAt DateTime?
+  lastContactedAt DateTime?
+  nextFollowupAt  DateTime?
+  customFields    Json       @default("{}")
+  tags            String[]   @default([])
+  city            String?
+  state           String?
+  country         String     @default("IN")
+  consentStatus   String?
+  consentExpiry   DateTime?
+  aiSentimentLast String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  deletedAt       DateTime?
+
+  calls      Call[]
+  followups  Followup[]
+  notes      Note[]
+  activities Activity[]
+  tasks      Task[]
+  callbacks  Callback[]
+
+  @@unique([phone, campaignId])
+  @@index([tenantId, assignedTo])
+  @@index([status, score(sort: Desc)])
+  @@index([phone])
+  @@index([nextFollowupAt])
+  @@map("leads")
+}
+
+// ============================================================================
+// CALLS & TELEPHONY
+// ============================================================================
+
+model Call {
+  id               String        @id @default(uuid())
+  tenantId         String
+  tenant           Tenant        @relation(fields: [tenantId], references: [id])
+  leadId           String
+  lead             Lead          @relation(fields: [leadId], references: [id])
+  agentId          String
+  agent            User          @relation("AgentCalls", fields: [agentId], references: [id])
+  campaignId       String?
+  campaign         Campaign?     @relation(fields: [campaignId], references: [id])
+  callDirection    CallDirection @default(OUTBOUND)
+  callType         CallType      @default(MANUAL)
+  phoneDialed      String
+  telephonyCallSid String?       @unique
+  status           CallStatus
+  dispositionId    String?
+  disposition      Disposition?  @relation(fields: [dispositionId], references: [id])
+  startedAt        DateTime?
+  endedAt          DateTime?
+  durationSeconds  Int           @default(0)
+  talkTimeSeconds  Int           @default(0)
+  holdTimeSeconds  Int           @default(0)
+  recordingUrl     String?
+  localRecordingPath String?
+  notes            String?
+  isAmd            Boolean       @default(false)
+  aiSummary        String?
+  aiSentiment      String?
+  aiKeyObjections  String[]      @default([])
+  complianceFlags  String[]      @default([])
+  createdAt        DateTime      @default(now())
+
+  callbacks Callback[]
+
+  @@index([agentId, createdAt(sort: Desc)])
+  @@index([leadId])
+  @@index([campaignId, createdAt])
+  @@map("calls")
+}
+
+model Disposition {
+  id         String             @id @default(uuid())
+  tenantId   String
+  tenant     Tenant             @relation(fields: [tenantId], references: [id])
+  name       String
+  code       String
+  category   DispositionCategory
+  isCallback Boolean            @default(false)
+  colorHex   String             @default("#888888")
+  isActive   Boolean            @default(true)
+  sortOrder  Int                @default(0)
+
+  calls Call[]
+
+  @@unique([tenantId, code])
+  @@map("dispositions")
+}
+
+model Callback {
+  id          String         @id @default(uuid())
+  leadId      String
+  lead        Lead           @relation(fields: [leadId], references: [id])
+  agentId     String
+  agent       User           @relation("CallbackAgent", fields: [agentId], references: [id])
+  callId      String?
+  call        Call?          @relation(fields: [callId], references: [id])
+  scheduledAt DateTime
+  notes       String?
+  status      FollowupStatus @default(PENDING)
+  completedAt DateTime?
+  createdAt   DateTime       @default(now())
+
+  @@index([scheduledAt])
+  @@map("callbacks")
+}
+
+// ============================================================================
+// CAMPAIGNS
+// ============================================================================
+
+model Campaign {
+  id                  String         @id @default(uuid())
+  tenantId            String
+  tenant              Tenant         @relation(fields: [tenantId], references: [id])
+  name                String
+  description         String?
+  type                CampaignType   @default(OUTBOUND)
+  dialerMode          CallType       @default(PREVIEW)
+  status              CampaignStatus @default(DRAFT)
+  startDate           DateTime
+  endDate             DateTime?
+  callingStartTime    String         @default("09:00")
+  callingEndTime      String         @default("20:00")
+  timezone            String         @default("Asia/Kolkata")
+  maxAttemptsPerLead  Int            @default(5)
+  retryIntervalHours  Int            @default(4)
+  scriptId            String?
+  script              Script?        @relation(fields: [scriptId], references: [id])
+  createdById         String
+  createdBy           User           @relation("CampaignCreator", fields: [createdById], references: [id])
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  leads          Lead[]
+  calls          Call[]
+  campaignAgents CampaignAgent[]
+  leadLists      CampaignLeadList[]
+
+  @@map("campaigns")
+}
+
+model CampaignAgent {
+  campaignId  String
+  campaign    Campaign @relation(fields: [campaignId], references: [id])
+  agentId     String
+  agent       User     @relation(fields: [agentId], references: [id])
+  assignedAt  DateTime @default(now())
+  dailyTarget Int?
+
+  @@id([campaignId, agentId])
+  @@map("campaign_agents")
+}
+
+model LeadList {
+  id         String   @id @default(uuid())
+  tenantId   String
+  tenant     Tenant   @relation(fields: [tenantId], references: [id])
+  name       String
+  totalLeads Int      @default(0)
+  importedBy String
+  importer   User     @relation("ListImporter", fields: [importedBy], references: [id])
+  sourceFile String?
+  createdAt  DateTime @default(now())
+
+  campaignLeadLists CampaignLeadList[]
+
+  @@map("lead_lists")
+}
+
+model CampaignLeadList {
+  campaignId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id])
+  leadListId String
+  leadList   LeadList @relation(fields: [leadListId], references: [id])
+  priority   Int      @default(1)
+  addedAt    DateTime @default(now())
+
+  @@id([campaignId, leadListId])
+  @@map("campaign_lead_lists")
+}
+
+// ============================================================================
+// AGENT PERFORMANCE & REPORTING
+// ============================================================================
+
+model AgentDailyStat {
+  id                 String   @id @default(uuid())
+  agentId            String
+  agent              User     @relation(fields: [agentId], references: [id])
+  statDate           DateTime @db.Date
+  callsMade          Int      @default(0)
+  callsAnswered      Int      @default(0)
+  callsConverted     Int      @default(0)
+  totalTalkTime      Int      @default(0)
+  avgHandleTime      Float    @default(0)
+  totalBreakTime     Int      @default(0)
+  loginTime          DateTime?
+  logoutTime         DateTime?
+  callbacksScheduled Int      @default(0)
+  callbacksCompleted Int      @default(0)
+
+  @@unique([agentId, statDate])
+  @@map("agent_daily_stats")
+}
+
+model AgentStatusLog {
+  id              String      @id @default(uuid())
+  agentId         String
+  agent           User        @relation(fields: [agentId], references: [id])
+  status          AgentStatus
+  reason          String?
+  startedAt       DateTime
+  endedAt         DateTime?
+  durationSeconds Int?
+
+  @@index([agentId, startedAt])
+  @@map("agent_status_logs")
+}
+
+// ============================================================================
+// EXISTING TABLES (preserved with enhancements)
+// ============================================================================
+
+model Followup {
+  id          String         @id @default(uuid())
+  leadId      String
+  lead        Lead           @relation(fields: [leadId], references: [id])
+  agentId     String
+  agent       User           @relation(fields: [agentId], references: [id])
+  scheduledAt DateTime
+  status      FollowupStatus @default(PENDING)
+  notes       String?
+  createdAt   DateTime       @default(now())
+
+  @@map("followups")
+}
+
+model Note {
+  id        String   @id @default(uuid())
+  leadId    String
+  lead      Lead     @relation(fields: [leadId], references: [id])
+  agentId   String
+  agent     User     @relation(fields: [agentId], references: [id])
+  note      String
+  createdAt DateTime @default(now())
+
+  @@map("notes")
+}
+
+model Activity {
+  id           String   @id @default(uuid())
+  leadId       String
+  lead         Lead     @relation(fields: [leadId], references: [id])
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  activityType String
+  description  String
+  createdAt    DateTime @default(now())
+
+  @@map("activities")
+}
+
+model Tag {
+  id    String @id @default(uuid())
+  name  String @unique
+
+  @@map("tags")
+}
+
+
+model Task {
+  id         String   @id @default(uuid())
+  leadId     String?
+  lead       Lead?    @relation(fields: [leadId], references: [id])
+  assignedTo String
+  user       User     @relation("TaskAssignee", fields: [assignedTo], references: [id])
+  taskType   String?
+  title      String
+  dueDate    DateTime
+  status     String   @default("PENDING")
+  notes      String?
+  createdAt  DateTime @default(now())
+
+  @@index([dueDate, assignedTo])
+  @@map("tasks")
+}
+
+// ============================================================================
+// SUPPORTING TABLES: SCRIPTS, AUDIT, NOTIFICATIONS, SUPPRESSIONS
+// ============================================================================
+
+model Script {
+  id        String   @id @default(uuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  name      String
+  content   String
+  version   Int      @default(1)
+  createdBy String
+  author    User     @relation("ScriptAuthor", fields: [createdBy], references: [id])
+  createdAt DateTime @default(now())
+
+  campaigns Campaign[]
+
+  @@map("scripts")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  tenantId   String
+  tenant     Tenant   @relation(fields: [tenantId], references: [id])
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+  entityType String
+  entityId   String
+  action     String
+  oldValues  Json?
+  newValues  Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}
+
+model Notification {
+  id          String   @id @default(uuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  recipientId String
+  recipient   User     @relation(fields: [recipientId], references: [id])
+  type        String
+  title       String
+  body        String?
+  entityType  String?
+  entityId    String?
+  isRead      Boolean  @default(false)
+  readAt      DateTime?
+  createdAt   DateTime @default(now())
+
+  @@map("notifications")
+}
+
+model Suppression {
+  id        String    @id @default(uuid())
+  tenantId  String
+  tenant    Tenant    @relation(fields: [tenantId], references: [id])
+  phoneE164 String
+  type      String
+  reason    String?
+  until     DateTime?
+  addedBy   String?
+  adder     User?     @relation("SuppressionAdder", fields: [addedBy], references: [id])
+  addedAt   DateTime  @default(now())
+
+  @@unique([tenantId, phoneE164])
+  @@map("suppressions")
+}
+
+// ============================================================================
+// HYBRID JSONB SPREADSHEET ENGINE (from "My Thought 1")
+// ============================================================================
+
+model Workbook {
+  id        String   @id @default(uuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sheets Sheet[]
+
+  @@map("workbooks")
+}
+
+model Sheet {
+  id         String   @id @default(uuid())
+  workbookId String
+  workbook   Workbook @relation(fields: [workbookId], references: [id], onDelete: Cascade)
+  name       String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  columns SheetColumn[]
+  rows    SheetRow[]
+  views   SheetView[]
+
+  @@map("sheets")
+}
+
+model SheetColumn {
+  id       String     @id @default(uuid())
+  sheetId  String
+  sheet    Sheet      @relation(fields: [sheetId], references: [id], onDelete: Cascade)
+  key      String
+  name     String
+  dataType ColumnType @default(TEXT)
+  position Int
+  width    Int        @default(120)
+  formula  String?
+  createdAt DateTime  @default(now())
+
+  @@unique([sheetId, key])
+  @@map("sheet_columns")
+}
+
+model SheetRow {
+  id       String   @id @default(uuid())
+  sheetId  String
+  sheet    Sheet    @relation(fields: [sheetId], references: [id], onDelete: Cascade)
+  rowIndex Int
+  data     Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([sheetId, rowIndex])
+  @@index([sheetId, rowIndex])
+  @@map("sheet_rows")
+}
+
+model SheetView {
+  id            String @id @default(uuid())
+  sheetId       String
+  sheet         Sheet  @relation(fields: [sheetId], references: [id], onDelete: Cascade)
+  name          String
+  filters       Json   @default("[]")
+  sorts         Json   @default("[]")
+  hiddenColumns Json   @default("[]")
+  createdAt     DateTime @default(now())
+
+  @@map("sheet_views")
+}
+
+// ============================================================================
+// AI CONFIG (for model versioning)
+// ============================================================================
+
+model AiConfig {
+  id        String  @id @default(uuid())
+  modelType String
+  provider  String
+  version   String
+  isActive  Boolean @default(true)
+
+  @@map("ai_configs")
+}

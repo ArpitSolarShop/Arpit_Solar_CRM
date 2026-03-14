@@ -1,0 +1,97 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: #ffffff;
+  --foreground: #000000;
+  --accent: #000000;
+  --border: #e4e4e7;
+  --card: #ffffff;
+  --card-foreground: #000000;
+  --zinc-50: #fafafa;
+  --zinc-100: #f4f4f5;
+  --zinc-200: #e4e4e7;
+  --zinc-300: #d4d4d8;
+  --zinc-400: #a1a1aa;
+  --zinc-500: #71717a;
+  --zinc-600: #52525b;
+  --zinc-700: #3f3f46;
+  --zinc-800: #27272a;
+  --zinc-900: #18181b;
+  --zinc-950: #09090b;
+}
+
+@layer base {
+  body {
+    @apply bg-[var(--background)] text-[var(--foreground)] selection:bg-black selection:text-white;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+}
+
+@layer components {
+  .premium-card {
+    @apply bg-white border border-zinc-200 p-6 transition-all duration-500 hover:border-black hover:shadow-[8px_8px_0px_0px_rgba(0,0,0,0.05)];
+  }
+
+  .premium-button {
+    @apply bg-black text-white px-6 py-2 text-xs uppercase tracking-[0.2em] font-bold transition-all hover:bg-zinc-800 hover:scale-[1.02] active:scale-[0.98];
+  }
+
+  .premium-input {
+    @apply bg-transparent border-b border-zinc-200 py-2 focus:outline-none focus:border-black transition-colors placeholder:text-zinc-300;
+  }
+
+  .premium-divider {
+    @apply h-[1px] w-full bg-gradient-to-r from-transparent via-zinc-200 to-transparent my-4;
+  }
+
+  /* Excel-like Grid Styles */
+  .excel-grid {
+    @apply w-full border-collapse border border-zinc-300 text-sm;
+  }
+
+  .excel-grid th {
+    @apply border border-zinc-300 bg-zinc-50 px-4 py-2 text-left font-bold text-xs uppercase tracking-wider text-zinc-600;
+  }
+
+  .excel-grid td {
+    @apply border border-zinc-200 px-4 py-2 transition-colors;
+  }
+
+  /* Spreadsheet UI Chrome */
+  .ss-ribbon {
+    @apply flex items-center space-x-6 px-4 py-1.5 border-b border-zinc-200 text-[11px] font-medium text-zinc-600 bg-zinc-50/50;
+  }
+
+  .ss-toolbar {
+    @apply flex items-center space-x-4 px-4 py-2 border-b border-zinc-200 bg-white;
+  }
+
+  .ss-formula-bar {
+    @apply flex items-center px-4 py-1 border-b border-zinc-300 bg-white text-sm font-mono;
+  }
+
+  .ss-header-index {
+    @apply bg-zinc-100 border-r border-b border-zinc-300 flex items-center justify-center text-[10px] font-bold text-zinc-400 select-none;
+  }
+
+  .ss-cell {
+    @apply border-r border-b border-zinc-200 px-3 py-1.5 text-xs outline-none focus:bg-white focus:ring-1 focus:ring-black/10 transition-colors bg-white/50 hover:bg-white;
+  }
+}
+
+@keyframes premiumIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
